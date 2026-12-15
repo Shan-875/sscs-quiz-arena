@@ -2,22 +2,26 @@
 
 Timed Quiz Competition Platform featuring **30 Logic Circuit Challenge** questions with visual SVG circuit diagrams, **No Time Limit (Least Time Wins)** server-synced stopwatch mode, live SSE leaderboard, and separate **Exam Portal** (`/exam`) and **Admin Portal** (`/admin`).
 
-## Portals
-- **Exam Portal:** `/exam` (Direct Logic Circuit Exam: `/exam?code=LOGIC-30`)
-- **Live Leaderboard:** `/leaderboard`
-- **Admin Portal:** `/admin`
+## Repository Setup Details (GitHub: `Shan-875`)
+- **Repository Name:** `sscs-quiz-arena`
+- **Visibility:** Public
+- **Default Branch:** `main`
+- **GitHub URL:** `https://github.com/Shan-875/sscs-quiz-arena`
 
-## Local Run
-```bash
-npm install
-npm run build
-npm start
+### Push From Local Folder
+```powershell
+cd "C:\Users\USER\.gemini\antigravity\scratch\sscs-quiz-arena"
+git remote add origin https://github.com/Shan-875/sscs-quiz-arena.git
+git push -u origin main
 ```
 
-## Push to GitHub (`https://github.com/Shan-875`)
-```bash
-gh auth login
-gh repo create Shan-875/sscs-quiz-arena --public --source=. --remote=origin --push
-```
+## Public Hosting Details (Render — Node.js + SQLite)
+Because this app uses a Node.js + Express + SQLite backend (`server/index.js`) for server-side timer recording and shared live leaderboards across all devices, deploy the GitHub repository on **Render** (`https://render.com` → **New +** → **Web Service** or **Blueprint**):
+- **Build Command:** `npm install --include=dev && npm run build`
+- **Start Command:** `npm start`
+- **Environment Variable:** `ADMIN_PIN` = `sscsadmin123@12`
 
-> **Hosting Note:** Because this platform uses a Node.js + Express + SQLite backend (`server/index.js`) for server-side timer accuracy and shared real-time leaderboards across participants, deploy the GitHub repository to a Node host such as **Render** (using the included `render.yaml`) or **Railway** to get live public `/exam` and `/admin` URLs. GitHub Pages only serves static files and cannot run Node.js/SQLite.
+Once deployed, your two live links will be:
+- **Exam Link:** `https://<your-service-name>.onrender.com/exam` (Direct 30-circuit form: `/exam?code=LOGIC-30`)
+- **Admin Link:** `https://<your-service-name>.onrender.com/admin`
+- **Live Leaderboard:** `https://<your-service-name>.onrender.com/leaderboard`

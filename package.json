@@ -4,6 +4,9 @@
   "description": "Modern Timed Quiz Competition Platform with Server-Side Timers, Winner Selection, and Live Leaderboard",
   "main": "server/index.js",
   "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "dev:server": "node server/index.js",
     "dev:client": "vite",
