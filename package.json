@@ -1,0 +1,30 @@
+{
+  "name": "sscs-quiz-arena",
+  "version": "1.0.0",
+  "description": "Modern Timed Quiz Competition Platform with Server-Side Timers, Winner Selection, and Live Leaderboard",
+  "main": "server/index.js",
+  "type": "module",
+  "scripts": {
+    "dev:server": "node server/index.js",
+    "dev:client": "vite",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "test": "node scripts/verify_e2e.mjs"
+  },
+  "keywords": ["quiz", "competition", "timer", "leaderboard", "sqlite", "react"],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@vitejs/plugin-react": "^4.4.0",
+    "tailwindcss": "^4.1.0",
+    "vite": "^6.3.0"
+  }
+}
