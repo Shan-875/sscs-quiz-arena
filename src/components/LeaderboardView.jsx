@@ -14,7 +14,7 @@ import {
   Users,
   ArrowRight,
 } from 'lucide-react';
-import { apiRequest } from '../utils/api';
+import { apiRequest, apiUrl } from '../utils/api';
 import { formatDurationPrecise } from '../utils/format';
 
 export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz, onJoinQuiz }) {
@@ -46,7 +46,7 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
         if (active) setLoading(false);
       });
 
-    const es = new EventSource(`/api/quizzes/${encodeURIComponent(activeQuizId)}/leaderboard/stream`);
+    const es = new EventSource(apiUrl(`/api/quizzes/${encodeURIComponent(activeQuizId)}/leaderboard/stream`));
     es.onopen = () => {
       if (active) setSseConnected(true);
     };

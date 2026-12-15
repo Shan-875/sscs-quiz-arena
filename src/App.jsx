@@ -6,6 +6,9 @@ import LeaderboardView from './components/LeaderboardView';
 import AdminDashboard from './components/AdminDashboard';
 import { apiRequest } from './utils/api';
 
+const BASE_PATH = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+const IS_GITHUB_PAGES = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
+
 function loadSessionTokens() {
   try {
     return JSON.parse(localStorage.getItem('sscs_attempt_tokens') || '{}');
@@ -15,10 +18,30 @@ function loadSessionTokens() {
 }
 
 function getRouteFromLocation() {
-  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  const hash = window.location.hash || '';
+  const hashRoute = hash.startsWith('#') ? hash.slice(1).split('?')[0].replace(/\/+$/, '') : '';
+  if (hashRoute === '/admin') return { portal: 'admin', view: 'admin' };
+  if (hashRoute === '/leaderboard') return { portal: 'exam', view: 'leaderboard' };
+  if (hashRoute === '/exam') return { portal: 'exam', view: 'lobby' };
+
+  let path = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (BASE_PATH && path.startsWith(BASE_PATH)) {
+    path = path.slice(BASE_PATH.length) || '/';
+  }
   if (path === '/admin') return { portal: 'admin', view: 'admin' };
   if (path === '/leaderboard') return { portal: 'exam', view: 'leaderboard' };
   return { portal: 'exam', view: 'lobby' };
+}
+
+function getCodeParamFromLocation() {
+  const searchParams = new URLSearchParams(window.location.search);
+  if (searchParams.get('code')) return searchParams.get('code');
+  const hash = window.location.hash || '';
+  const qIdx = hash.indexOf('?');
+  if (qIdx !== -1) {
+    return new URLSearchParams(hash.slice(qIdx + 1)).get('code');
+  }
+  return null;
 }
 
 export default function App() {
@@ -44,26 +67,36 @@ export default function App() {
   }, [darkMode]);
 
   useEffect(() => {
-    const onPopState = () => {
+    const syncRoute = () => {
       const next = getRouteFromLocation();
       setPortalMode(next.portal);
       setActiveView(next.view);
     };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
   }, []);
 
   const navigateTo = useCallback((view) => {
-    let targetPath = '/exam';
+    let subRoute = '/exam';
     let targetPortal = 'exam';
     if (view === 'admin') {
-      targetPath = '/admin';
+      subRoute = '/admin';
       targetPortal = 'admin';
     } else if (view === 'leaderboard') {
-      targetPath = '/leaderboard';
+      subRoute = '/leaderboard';
     }
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({}, '', targetPath);
+
+    if (IS_GITHUB_PAGES) {
+      window.location.hash = `#${subRoute}`;
+    } else {
+      const targetPath = `${BASE_PATH}${subRoute}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
     }
     setPortalMode(targetPortal);
     setActiveView(view);
@@ -78,9 +111,7 @@ export default function App() {
         setSelectedQuizId(list[0].id);
       }
 
-      // Support ?code=LOGIC-30 deep link straight into the exam registration
-      const params = new URLSearchParams(window.location.search);
-      const codeParam = params.get('code');
+      const codeParam = getCodeParamFromLocation();
       if (codeParam) {
         const match = list.find((q) => q.code.toUpperCase() === codeParam.trim().toUpperCase());
         if (match) {
@@ -114,8 +145,10 @@ export default function App() {
     setSelectedQuizId(quizId);
     setPortalMode('exam');
     setActiveView('arena');
-    if (window.location.pathname !== '/exam') {
-      window.history.pushState({}, '', '/exam');
+    if (IS_GITHUB_PAGES) {
+      window.location.hash = '#/exam';
+    } else if (window.location.pathname !== `${BASE_PATH}/exam`) {
+      window.history.pushState({}, '', `${BASE_PATH}/exam`);
     }
   }
 

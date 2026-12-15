@@ -1,3 +1,9 @@
+export const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/+$/, '');
+
+export function apiUrl(path) {
+  return `${API_BASE}${path}`;
+}
+
 export async function apiRequest(path, options = {}) {
   const { method = 'GET', body, token } = options;
   const headers = {
@@ -7,7 +13,7 @@ export async function apiRequest(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,

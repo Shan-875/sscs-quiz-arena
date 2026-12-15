@@ -26,7 +26,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { apiRequest } from '../utils/api';
+import { apiRequest, apiUrl } from '../utils/api';
 import { formatDateTime, formatDurationPrecise, formatSecondsHuman, toLocalDatetimeInput } from '../utils/format';
 import CircuitDiagram from './CircuitDiagram';
 
@@ -93,6 +93,10 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
   }, []);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+  const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+  const isHashRouting = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
+  const buildPortalUrl = (subpath, query = '') =>
+    isHashRouting ? `${origin}${basePath}/${query}#!/${subpath.replace(/^\//, '')}`.replace('#!/', '#/') : `${origin}${basePath}${subpath}${query}`;
 
   function copyLink(key, url) {
     navigator.clipboard?.writeText(url).catch(() => {});
@@ -372,7 +376,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
   async function handleExportCsv() {
     if (!selectedQuizId) return;
     try {
-      const res = await fetch(`/api/admin/quizzes/${encodeURIComponent(selectedQuizId)}/export`, {
+      const res = await fetch(apiUrl(`/api/admin/quizzes/${encodeURIComponent(selectedQuizId)}/export`), {
         headers: { Authorization: `Bearer ${adminToken}` },
       });
       if (!res.ok) throw new Error('Failed to export CSV');
@@ -445,26 +449,26 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
     {
       key: 'exam',
       label: 'Exam Portal Link (For Participants)',
-      url: `${origin}/exam`,
+      url: buildPortalUrl('/exam'),
     },
     ...(selectedQuiz
       ? [
           {
             key: 'direct',
             label: `Direct Link (${selectedQuiz.code})`,
-            url: `${origin}/exam?code=${encodeURIComponent(selectedQuiz.code)}`,
+            url: buildPortalUrl('/exam', `?code=${encodeURIComponent(selectedQuiz.code)}`),
           },
         ]
       : []),
     {
       key: 'leaderboard',
       label: 'Live Leaderboard Link',
-      url: `${origin}/leaderboard`,
+      url: buildPortalUrl('/leaderboard'),
     },
     {
       key: 'admin',
       label: 'Admin Portal Link (For Organizers)',
-      url: `${origin}/admin`,
+      url: buildPortalUrl('/admin'),
     },
   ];
 
