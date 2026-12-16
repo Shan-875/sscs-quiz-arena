@@ -15,8 +15,8 @@ function getGateDimensions(type) {
 
 function GateShape({ gate }) {
   const { x, y, type, id, isOutput } = gate;
-  const strokeClass = 'stroke-[#1e3a5f] dark:stroke-slate-300';
-  const fillClass = 'fill-white dark:fill-slate-900';
+  const strokeClass = 'stroke-indigo-400 dark:stroke-indigo-300';
+  const fillClass = 'fill-slate-900/95 dark:fill-slate-900';
 
   if (type === 'NOT') {
     return (
@@ -24,20 +24,20 @@ function GateShape({ gate }) {
         <polygon
           points={`${x - 22},${y - 18} ${x - 22},${y + 18} ${x + 16},${y}`}
           className={`${fillClass} ${strokeClass}`}
-          strokeWidth="2"
+          strokeWidth="2.2"
           strokeLinejoin="round"
         />
-        <circle cx={x + 22} cy={y} r="5" className={`${fillClass} ${strokeClass}`} strokeWidth="2" />
+        <circle cx={x + 22} cy={y} r="5" className={`${fillClass} ${strokeClass}`} strokeWidth="2.2" />
         <text
           x={x - 9}
-          y={y + 3.5}
+          y={y + 4}
           textAnchor="middle"
-          className="fill-[#1e3a5f] font-mono text-[10px] font-semibold dark:fill-slate-200"
+          className="fill-cyan-300 font-mono text-[10px] font-bold"
         >
           NOT
         </text>
         {!isOutput && (
-          <text x={x} y={y - 24} textAnchor="middle" className="fill-slate-500 font-mono text-[10px] font-medium dark:fill-slate-400">
+          <text x={x} y={y - 24} textAnchor="middle" className="fill-slate-400 font-mono text-[10px] font-bold">
             {id}
           </text>
         )}
@@ -51,8 +51,10 @@ function GateShape({ gate }) {
 
   let bodyPath = '';
   if (isAnd) {
+    // Classic D-shape AND gate
     bodyPath = `M ${x - 28} ${y - 22} L ${x} ${y - 22} A 28 22 0 0 1 ${x} ${y + 22} L ${x - 28} ${y + 22} Z`;
   } else {
+    // Curved OR/XOR body
     bodyPath = `M ${x - 28} ${y - 22} Q ${x - 14} ${y} ${x - 28} ${y + 22} Q ${x + 6} ${y + 22} ${x + 28} ${y} Q ${x + 6} ${y - 22} ${x - 28} ${y - 22} Z`;
   }
 
@@ -63,24 +65,24 @@ function GateShape({ gate }) {
           d={`M ${x - 35} ${y - 22} Q ${x - 21} ${y} ${x - 35} ${y + 22}`}
           fill="none"
           className={strokeClass}
-          strokeWidth="2"
+          strokeWidth="2.2"
           strokeLinecap="round"
         />
       )}
-      <path d={bodyPath} className={`${fillClass} ${strokeClass}`} strokeWidth="2" strokeLinejoin="round" />
+      <path d={bodyPath} className={`${fillClass} ${strokeClass}`} strokeWidth="2.2" strokeLinejoin="round" />
       {hasBubble && (
-        <circle cx={x + 33} cy={y} r="5" className={`${fillClass} ${strokeClass}`} strokeWidth="2" />
+        <circle cx={x + 33} cy={y} r="5" className={`${fillClass} ${strokeClass}`} strokeWidth="2.2" />
       )}
       <text
         x={x + (isAnd ? -4 : 1)}
         y={y + 4}
         textAnchor="middle"
-        className="fill-[#1e3a5f] font-mono text-[10px] font-semibold tracking-tight dark:fill-slate-200"
+        className="fill-amber-300 font-mono text-[10px] font-bold tracking-tight"
       >
         {type}
       </text>
       {!isOutput && (
-        <text x={x} y={y - 27} textAnchor="middle" className="fill-slate-500 font-mono text-[10px] font-medium dark:fill-slate-400">
+        <text x={x} y={y - 27} textAnchor="middle" className="fill-slate-400 font-mono text-[10px] font-bold">
           {id}
         </text>
       )}
@@ -99,6 +101,7 @@ export default function CircuitDiagram({ spec, answerReveal = null }) {
     ...spec.gates.map((g) => g.y + 40)
   );
 
+  // Map every node ID to its output pin coordinates
   const outputPinMap = {};
   for (const inp of spec.inputs) {
     outputPinMap[inp.id] = { x: 80, y: inp.y };
@@ -108,6 +111,7 @@ export default function CircuitDiagram({ spec, answerReveal = null }) {
     outputPinMap[gate.id] = { x: gate.x + dims.outRightOffset, y: gate.y };
   }
 
+  // Count how many times each source feeds a wire (to render fan-out dots)
   const usageCount = {};
   for (const gate of spec.gates) {
     for (const srcId of gate.in || []) {
@@ -118,6 +122,7 @@ export default function CircuitDiagram({ spec, answerReveal = null }) {
   const outputGate = spec.gates.find((g) => g.isOutput) || spec.gates[spec.gates.length - 1];
   const finalOutPin = outputGate ? outputPinMap[outputGate.id] : { x: 430, y: 105 };
 
+  // Build orthogonal wires
   const wires = [];
   spec.gates.forEach((gate, gIdx) => {
     const dims = getGateDimensions(gate.type);
@@ -147,7 +152,7 @@ export default function CircuitDiagram({ spec, answerReveal = null }) {
   const outBoxY = finalOutPin.y;
 
   return (
-    <div className="overflow-hidden rounded-md border border-slate-300 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950 sm:p-4">
+    <div className="overflow-hidden rounded-2xl border border-slate-700/80 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950/90 p-3 shadow-inner sm:p-4">
       <svg
         viewBox={`0 0 570 ${maxY}`}
         className="mx-auto h-auto w-full max-w-[570px] select-none"
@@ -156,11 +161,11 @@ export default function CircuitDiagram({ spec, answerReveal = null }) {
       >
         <defs>
           <pattern id="circuitGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(100,116,139,0.12)" strokeWidth="1" />
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(148,163,184,0.08)" strokeWidth="1" />
           </pattern>
         </defs>
 
-        <rect width="570" height={maxY} rx="6" fill="url(#circuitGrid)" />
+        <rect width="570" height={maxY} rx="12" fill="url(#circuitGrid)" />
 
         {/* Wires */}
         {wires.map((w) => (
@@ -168,12 +173,12 @@ export default function CircuitDiagram({ spec, answerReveal = null }) {
             <path
               d={w.d}
               fill="none"
-              className="stroke-slate-600 dark:stroke-slate-400"
-              strokeWidth="2"
+              className="stroke-cyan-400/75"
+              strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {w.dot && <circle cx={w.dot.x} cy={w.dot.y} r="3" className="fill-slate-700 dark:fill-slate-300" />}
+            {w.dot && <circle cx={w.dot.x} cy={w.dot.y} r="3.5" className="fill-cyan-300" />}
           </g>
         ))}
 
@@ -183,8 +188,8 @@ export default function CircuitDiagram({ spec, answerReveal = null }) {
           y1={finalOutPin.y}
           x2={outBoxX - 24}
           y2={outBoxY}
-          className="stroke-[#1e3a5f] dark:stroke-slate-300"
-          strokeWidth="2"
+          className="stroke-emerald-400/80"
+          strokeWidth="2.4"
           strokeLinecap="round"
         />
 
@@ -195,28 +200,26 @@ export default function CircuitDiagram({ spec, answerReveal = null }) {
             <g key={inp.id}>
               <rect
                 x="14"
-                y={inp.y - 15}
+                y={inp.y - 16}
                 width="66"
-                height="30"
-                rx="5"
+                height="32"
+                rx="9"
                 className={
                   isOne
-                    ? 'fill-blue-50 stroke-[#1e3a5f] dark:fill-slate-800 dark:stroke-blue-400'
-                    : 'fill-white stroke-slate-400 dark:fill-slate-900 dark:stroke-slate-600'
+                    ? 'fill-emerald-500/20 stroke-emerald-400'
+                    : 'fill-slate-800/90 stroke-slate-500'
                 }
-                strokeWidth="1.6"
+                strokeWidth="1.8"
               />
               <text
                 x="47"
                 y={inp.y + 4}
                 textAnchor="middle"
-                className={`font-mono text-xs font-semibold ${
-                  isOne ? 'fill-[#1e3a5f] dark:fill-blue-300' : 'fill-slate-700 dark:fill-slate-300'
-                }`}
+                className={`font-mono text-xs font-bold ${isOne ? 'fill-emerald-300' : 'fill-slate-200'}`}
               >
-                {inp.id} = {inp.val}
+                {inp.id}: {inp.val}
               </text>
-              <circle cx="80" cy={inp.y} r="2.8" className="fill-slate-700 dark:fill-slate-300" />
+              <circle cx="80" cy={inp.y} r="3" className="fill-cyan-300" />
             </g>
           );
         })}
@@ -230,32 +233,32 @@ export default function CircuitDiagram({ spec, answerReveal = null }) {
         <g>
           <rect
             x={outBoxX - 24}
-            y={outBoxY - 20}
+            y={outBoxY - 22}
             width="48"
-            height="40"
-            rx="6"
+            height="44"
+            rx="12"
             className={
               answerReveal !== null
-                ? 'fill-emerald-50 stroke-emerald-600 dark:fill-emerald-950/60 dark:stroke-emerald-400'
-                : 'fill-white stroke-[#1e3a5f] dark:fill-slate-900 dark:stroke-slate-300'
+                ? 'fill-emerald-500/25 stroke-emerald-400'
+                : 'fill-indigo-500/25 stroke-amber-400'
             }
-            strokeWidth="2"
+            strokeWidth="2.2"
           />
           <text
             x={outBoxX}
             y={outBoxY + 6}
             textAnchor="middle"
-            className={`font-mono text-lg font-bold ${
-              answerReveal !== null ? 'fill-emerald-700 dark:fill-emerald-300' : 'fill-[#1e3a5f] dark:fill-slate-100'
+            className={`font-mono text-lg font-extrabold ${
+              answerReveal !== null ? 'fill-emerald-300' : 'fill-amber-300'
             }`}
           >
             {answerReveal !== null ? answerReveal : '?'}
           </text>
           <text
             x={outBoxX}
-            y={outBoxY - 26}
+            y={outBoxY - 28}
             textAnchor="middle"
-            className="fill-slate-500 font-mono text-[9px] font-semibold uppercase dark:fill-slate-400"
+            className="fill-slate-400 font-mono text-[9px] font-bold uppercase"
           >
             Output
           </text>

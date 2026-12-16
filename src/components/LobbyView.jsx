@@ -1,262 +1,247 @@
-import React, { useState } from 'react';
-import { ArrowRight, Clock, FileText, Search, Trophy, Users } from 'lucide-react';
-import { apiRequest } from '../utils/api';
+import React from 'react';
+import {
+  Timer,
+  Trophy,
+  Users,
+  ArrowRight,
+  Sparkles,
+  CheckCircle2,
+  Award,
+  Layers,
+  ShieldAlert,
+} from 'lucide-react';
 import { formatDurationPrecise, formatSecondsHuman } from '../utils/format';
 
 export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderboard }) {
-  const [joinCode, setJoinCode] = useState('');
-  const [codeError, setCodeError] = useState('');
-  const [lookingUp, setLookingUp] = useState(false);
-
-  async function handleJoinByCode(e) {
-    e.preventDefault();
-    const cleaned = joinCode.trim();
-    if (!cleaned) return;
-    setCodeError('');
-    setLookingUp(true);
-    try {
-      const data = await apiRequest(`/api/quizzes/code/${encodeURIComponent(cleaned)}`);
-      onJoinQuiz(data.quiz.id);
-    } catch (err) {
-      setCodeError(err.message);
-    } finally {
-      setLookingUp(false);
-    }
-  }
+  const firstLiveQuiz = quizzes.find((q) => q.windowStatus === 'live' && q.questionCount > 0) || quizzes[0];
 
   return (
-    <div>
-      {/* Institutional Header Band */}
-      <section className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-2xl space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#1e3a5f] dark:text-blue-400">
-              Candidate Examination Portal
-            </p>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
-              Online Examinations &amp; Timed Assessments
+    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+      {/* Hero Section */}
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-indigo-600 via-violet-700 to-slate-900 p-6 text-white shadow-xl dark:border-slate-800 sm:p-10">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-fuchsia-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-cyan-400/15 blur-3xl" />
+
+        <div className="relative z-10 grid gap-8 lg:grid-cols-12 lg:items-center">
+          <div className="space-y-4 lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              <span>Official Exam Portal</span>
+            </div>
+            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
+              Highest Accuracy.
+              <br />
+              <span className="bg-gradient-to-r from-amber-300 via-emerald-300 to-cyan-300 bg-clip-text text-transparent">
+                Least Time Wins.
+              </span>
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
-              Select an active examination below to register, review instructions, and begin. Your start and submission
-              timestamps are recorded on the server.
+            <p className="max-w-2xl text-sm text-indigo-100/90 sm:text-base">
+              Register with your name, start the exam, and let our server-side precision timer record your exact
+              completion speed. Complete with the highest score in the shortest time to take #1 on the live leaderboard.
             </p>
+
+            {firstLiveQuiz && (
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => onJoinQuiz(firstLiveQuiz.id)}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-indigo-700 shadow-lg transition hover:bg-indigo-50"
+                >
+                  <span>Enter Exam &amp; Register</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenLeaderboard(firstLiveQuiz.id)}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
+                >
+                  <Trophy className="h-4 w-4 text-amber-300" />
+                  <span>Live Leaderboard</span>
+                </button>
+              </div>
+            )}
           </div>
 
-          <form onSubmit={handleJoinByCode} className="w-full max-w-sm space-y-1.5">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Have an Examination Code?
-            </label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  placeholder="Enter code (e.g. LOGIC-30)"
-                  className="w-full rounded-md border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm font-medium uppercase tracking-wide text-slate-900 placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:border-[#1e3a5f] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={lookingUp}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#1e3a5f] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#162d4a] disabled:opacity-60"
-              >
-                <span>{lookingUp ? 'Checking...' : 'Proceed'}</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+          {/* Winner Selection Rule Card */}
+          <div className="rounded-2xl border border-white/15 bg-slate-950/35 p-5 backdrop-blur-md lg:col-span-5">
+            <div className="mb-3 flex items-center gap-2 text-sm font-bold text-amber-300">
+              <Award className="h-4 w-4" />
+              <span>How Winners Are Decided</span>
             </div>
-            {codeError && <p className="text-xs font-medium text-red-600 dark:text-red-400">{codeError}</p>}
-          </form>
+            <ol className="space-y-2.5 text-xs text-slate-200 sm:text-sm">
+              <li className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-[11px] font-bold text-emerald-300">
+                  1
+                </span>
+                <span>
+                  <strong className="text-white">Highest Correct Answers:</strong> Accuracy leads the standings.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500/20 text-[11px] font-bold text-cyan-300">
+                  2
+                </span>
+                <span>
+                  <strong className="text-white">Least Completion Time:</strong> Server stopwatch measures your exact
+                  speed to the millisecond.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-[11px] font-bold text-amber-300">
+                  3
+                </span>
+                <span>
+                  <strong className="text-white">Tie-Breaker Rule:</strong> Longest consecutive correct streak, then
+                  earliest submission timestamp.
+                </span>
+              </li>
+            </ol>
+          </div>
         </div>
       </section>
 
-      {/* Main Content */}
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-12">
-        {/* Left: Available Examinations */}
-        <section className="space-y-4 lg:col-span-8">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Available Examinations</h2>
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {loading ? 'Loading...' : `${quizzes.length} examination${quizzes.length === 1 ? '' : 's'} listed`}
-            </span>
+      {/* Active Competitions Grid */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">Available Exams</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Select an exam to register and begin, or open the Live Leaderboard.
+          </p>
+        </div>
+
+        {loading ? (
+          <div className="grid gap-5 md:grid-cols-2">
+            {[1, 2].map((n) => (
+              <div
+                key={n}
+                className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white/60 p-6 dark:border-slate-800 dark:bg-slate-900/60"
+              />
+            ))}
           </div>
+        ) : quizzes.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900/50">
+            <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-slate-400" />
+            <h3 className="text-lg font-bold">No Active Exams Right Now</h3>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Please wait for your organizer to publish an exam from the Admin Portal.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2">
+            {quizzes.map((quiz) => {
+              const isLive = quiz.windowStatus === 'live';
+              const isUpcoming = quiz.windowStatus === 'upcoming';
+              const isStopwatch = quiz.timerMode === 'stopwatch' || !quiz.timeLimitSeconds;
+              const badgeStyles = isLive
+                ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30 dark:text-emerald-400'
+                : isUpcoming
+                  ? 'bg-amber-500/10 text-amber-600 border-amber-500/30 dark:text-amber-400'
+                  : 'bg-slate-500/10 text-slate-600 border-slate-500/30 dark:text-slate-400';
 
-          {loading ? (
-            <div className="space-y-4">
-              <div className="h-48 rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-                <p className="text-sm text-slate-500">Loading available examinations...</p>
-              </div>
-            </div>
-          ) : quizzes.length === 0 ? (
-            <div className="rounded-lg border border-slate-200 bg-white p-10 text-center dark:border-slate-800 dark:bg-slate-900">
-              <FileText className="mx-auto mb-3 h-8 w-8 text-slate-400" />
-              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                No Active Examinations Available
-              </h3>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Examinations will appear here once published by the examination administrator.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {quizzes.map((quiz) => {
-                const isLive = quiz.windowStatus === 'live';
-                const isUpcoming = quiz.windowStatus === 'upcoming';
-                const isStopwatch = quiz.timerMode === 'stopwatch' || !quiz.timeLimitSeconds;
-
-                return (
-                  <article
-                    key={quiz.id}
-                    className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="font-mono-tabular rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          {quiz.code}
-                        </span>
+              return (
+                <article
+                  key={quiz.id}
+                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-indigo-500/50"
+                >
+                  <div>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono-tabular rounded-lg bg-indigo-500/10 px-2.5 py-1 text-xs font-bold tracking-wider text-indigo-600 dark:text-indigo-400">
+                        {quiz.code}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {isStopwatch && (
+                          <span className="rounded-full bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-bold text-cyan-600 dark:text-cyan-400">
+                            No Time Limit
+                          </span>
+                        )}
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium capitalize ${
-                            isLive
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                              : isUpcoming
-                                ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
-                                : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                          }`}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${badgeStyles}`}
                         >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              isLive ? 'bg-emerald-600' : isUpcoming ? 'bg-amber-600' : 'bg-slate-400'
-                            }`}
-                          />
-                          {quiz.windowStatus === 'live' ? 'Open' : quiz.windowStatus}
+                          {isLive && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />}
+                          {quiz.windowStatus}
                         </span>
                       </div>
-
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        {isStopwatch ? 'No time limit (ranked by completion time)' : 'Fixed countdown limit'}
-                      </span>
                     </div>
 
-                    <h3 className="mt-3 text-xl font-semibold text-slate-900 dark:text-slate-100">{quiz.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                      {quiz.description || 'Timed assessment ranked by accuracy and completion speed.'}
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-white">{quiz.title}</h3>
+                    <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
+                      {quiz.description || 'Competitive exam ranked by accuracy and completion speed.'}
                     </p>
 
-                    <div className="mt-5 grid grid-cols-2 gap-3 rounded-md border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/50 sm:grid-cols-4">
-                      <div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">Questions</div>
-                        <div className="font-mono-tabular mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <div className="mt-5 grid grid-cols-3 gap-2.5 rounded-xl bg-slate-50 p-3 dark:bg-slate-950/70">
+                      <div className="flex flex-col">
+                        <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          <Timer className="h-3.5 w-3.5 text-indigo-500" />
+                          Timer Mode
+                        </span>
+                        <span className="font-mono-tabular mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
+                          {isStopwatch ? 'Least Time' : formatSecondsHuman(quiz.timeLimitSeconds)}
+                        </span>
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          <Layers className="h-3.5 w-3.5 text-violet-500" />
+                          Questions
+                        </span>
+                        <span className="font-mono-tabular mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
                           {quiz.questionCount}
-                        </div>
+                        </span>
                       </div>
-                      <div>
-                        <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                          <Clock className="h-3.5 w-3.5" />
-                          <span>Timer</span>
-                        </div>
-                        <div className="font-mono-tabular mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          {isStopwatch ? 'No Limit' : formatSecondsHuman(quiz.timeLimitSeconds)}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">Marks / Question</div>
-                        <div className="font-mono-tabular mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          +{quiz.marksPerCorrect}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                          <Users className="h-3.5 w-3.5" />
-                          <span>Submitted</span>
-                        </div>
-                        <div className="font-mono-tabular mt-0.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      <div className="flex flex-col">
+                        <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          <Users className="h-3.5 w-3.5 text-emerald-500" />
+                          Finished
+                        </span>
+                        <span className="font-mono-tabular mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
                           {quiz.finishedCount}
-                        </div>
+                        </span>
                       </div>
                     </div>
 
-                    {quiz.leader && (
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-300">
-                        <span className="font-medium">
-                          Current Top Candidate: <strong>{quiz.leader.name}</strong>
-                        </span>
-                        <span className="font-mono-tabular font-semibold">
-                          {quiz.leader.correctCount}/{quiz.leader.totalQuestions} correct &bull;{' '}
+                    {quiz.leader ? (
+                      <div className="mt-4 flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3.5 py-2 text-xs">
+                        <div className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-300">
+                          <Trophy className="h-4 w-4 text-amber-500" />
+                          <span>Leader: {quiz.leader.name}</span>
+                        </div>
+                        <span className="font-mono-tabular font-bold text-slate-700 dark:text-slate-200">
+                          {quiz.leader.correctCount}/{quiz.leader.totalQuestions} &bull;{' '}
                           {formatDurationPrecise(quiz.leader.timeTakenMs)}
                         </span>
                       </div>
+                    ) : (
+                      <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-400">
+                        <CheckCircle2 className="h-4 w-4 text-slate-400" />
+                        <span>Be the first to set the fastest benchmark!</span>
+                      </div>
                     )}
+                  </div>
 
-                    <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
-                      <button
-                        type="button"
-                        disabled={!isLive || quiz.questionCount === 0}
-                        onClick={() => onJoinQuiz(quiz.id)}
-                        className="inline-flex items-center gap-2 rounded-md bg-[#1e3a5f] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#162d4a] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-slate-800"
-                      >
-                        <span>
-                          {isLive ? 'Register & Enter Exam' : isUpcoming ? 'Scheduled' : 'Examination Closed'}
-                        </span>
-                        <ArrowRight className="h-4 w-4" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onOpenLeaderboard(quiz.id)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                      >
-                        <Trophy className="h-4 w-4 text-slate-500" />
-                        <span>View Standings</span>
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Right: Examination Policy & Ranking Rules */}
-        <aside className="space-y-4 lg:col-span-4">
-          <div className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-            <div className="border-b border-slate-200 bg-slate-50 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Examination &amp; Ranking Policy
-              </h2>
-            </div>
-            <div className="space-y-4 p-5 text-sm text-slate-600 dark:text-slate-300">
-              <div>
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100">1. Server-Recorded Timing</h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  Your exam clock begins only when you click &ldquo;Start Examination&rdquo; and stops when you submit.
-                  All timestamps are verified on the server.
-                </p>
-              </div>
-              <div>
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100">2. Primary Ranking: Accuracy</h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  Candidates are ranked first by the highest number of correct answers and total score achieved.
-                </p>
-              </div>
-              <div>
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100">3. Speed Tie-Breaker</h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  When two candidates earn the same score, the candidate who completed the examination in the least
-                  elapsed time ranks higher.
-                </p>
-              </div>
-              <div>
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100">4. Secondary Tie-Breaker</h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  If both score and time match identically, longest consecutive correct streak and earliest submission
-                  timestamp decide the final rank.
-                </p>
-              </div>
-            </div>
+                  <div className="mt-5 flex items-center gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <button
+                      type="button"
+                      disabled={!isLive || quiz.questionCount === 0}
+                      onClick={() => onJoinQuiz(quiz.id)}
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
+                    >
+                      <span>{isLive ? 'Enter Exam' : isUpcoming ? 'Starts Soon' : 'Exam Ended'}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenLeaderboard(quiz.id)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    >
+                      <Trophy className="h-4 w-4 text-amber-500" />
+                      <span>Ranks</span>
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
-        </aside>
-      </div>
+        )}
+      </section>
     </div>
   );
 }

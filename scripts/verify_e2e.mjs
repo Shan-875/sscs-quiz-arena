@@ -55,7 +55,7 @@ try {
     const r = await fetch(`${BASE}${route}`);
     const html = await r.text();
     assert.equal(r.status, 200, `Route ${route} returned ${r.status}: ${html}`);
-    assert.ok(html.includes('SSCS Examination Portal'));
+    assert.ok(html.includes('SSCS Quiz Arena'));
   }
 
   console.log('2. Seeded 30-circuit Logic Challenge (Only 30 circuits + SVG specs) check...');

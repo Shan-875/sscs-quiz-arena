@@ -1,16 +1,28 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowLeft,
+  Award,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  CircleDot,
+  Clock,
+  Cpu,
   Flag,
   HelpCircle,
+  LayoutList,
+  Lock,
+  Play,
   RotateCcw,
   Send,
+  ShieldCheck,
+  Sparkles,
+  Timer,
+  Trophy,
+  UserCheck,
   XCircle,
+  AlertTriangle,
 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
 import { formatDurationPrecise, formatSecondsHuman } from '../utils/format';
@@ -45,7 +57,7 @@ export default function ParticipantArena({
   const [department, setDepartment] = useState('');
   const [submittingReg, setSubmittingReg] = useState(false);
 
-  // Active exam state
+  // Active quiz state
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const [remainingMs, setRemainingMs] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -120,6 +132,7 @@ export default function ParticipantArena({
     return () => onLockChange?.(false);
   }, [isInProgress, onLockChange]);
 
+  // Server-synced timer (supports both Stopwatch No-Limit and Countdown)
   useEffect(() => {
     if (!isInProgress || !participant?.startedAtMs) return;
     autoSubmittedRef.current = false;
@@ -157,6 +170,7 @@ export default function ParticipantArena({
     return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [isInProgress, participant?.sessionToken]);
 
+  // Keyboard shortcuts in one-by-one mode (A-D, 1-4, or 0/1 for binary circuits)
   useEffect(() => {
     if (!isInProgress || viewMode !== 'single' || showSubmitModal) return;
     const questions = attempt?.questions || [];
@@ -290,10 +304,7 @@ export default function ParticipantArena({
     () => questions.filter((q) => Boolean(answers[q.id])).length,
     [questions, answers]
   );
-  const flaggedCount = useMemo(
-    () => questions.filter((q) => Boolean(flagged[q.id])).length,
-    [questions, flagged]
-  );
+
   const hasLogicCircuits = useMemo(
     () => questions.some((q) => Boolean(q.circuitSpec)),
     [questions]
@@ -301,81 +312,77 @@ export default function ParticipantArena({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <div className="rounded-lg border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-          Loading examination details...
-        </div>
+      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+        <div className="h-80 animate-pulse rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
       </div>
     );
   }
 
   if (error && !quizInfo) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <AlertTriangle className="mx-auto mb-3 h-9 w-9 text-red-600" />
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{error}</h2>
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+        <AlertTriangle className="mx-auto mb-3 h-10 w-10 text-rose-500" />
+        <h2 className="text-xl font-bold">{error}</h2>
         <button
           type="button"
           onClick={onExitToLobby}
-          className="mt-4 inline-flex items-center gap-2 rounded-md bg-[#1e3a5f] px-4 py-2 text-sm font-medium text-white"
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Examinations
+          Back to Exam Portal
         </button>
       </div>
     );
   }
 
   // ==========================================
-  // STAGE 1: CANDIDATE REGISTRATION
+  // STAGE 1: REGISTRATION FORM
   // ==========================================
   if (!attempt) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <div className="mx-auto max-w-3xl animate-fade-in px-4 py-8 sm:px-6">
         <button
           type="button"
           onClick={onExitToLobby}
-          className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-[#1e3a5f] dark:text-slate-400 dark:hover:text-slate-200"
+          className="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Examinations</span>
+          Back to Exam Portal
         </button>
 
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <div className="border-b border-slate-200 bg-slate-50 px-6 py-5 dark:border-slate-800 dark:bg-slate-950/60">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono-tabular rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900">
+          <div className="border-b border-slate-200 bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-700 p-6 text-white sm:p-8">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <span className="font-mono-tabular rounded-lg bg-white/15 px-2.5 py-0.5 text-xs font-bold tracking-wider">
                 {quizInfo.code}
               </span>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Candidate Registration
+              <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-200">
+                {isStopwatch ? 'No Time Limit • Least Time Wins' : 'Timed Exam'}
               </span>
             </div>
-            <h1 className="mt-2 text-xl font-semibold text-slate-900 dark:text-slate-100 sm:text-2xl">
-              {quizInfo.title}
-            </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{quizInfo.description}</p>
+            <h1 className="text-2xl font-extrabold sm:text-3xl">{quizInfo.title}</h1>
+            <p className="mt-2 text-sm text-indigo-100">{quizInfo.description}</p>
           </div>
 
-          <div className="p-6">
-            <div className="mb-6 grid grid-cols-2 gap-3 rounded-md border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/50 sm:grid-cols-4">
-              <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Questions</div>
-                <div className="font-mono-tabular mt-0.5 text-base font-semibold">{quizInfo.questionCount}</div>
+          <div className="p-6 sm:p-8">
+            <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Questions</div>
+                <div className="font-mono-tabular mt-1 text-lg font-bold">{quizInfo.questionCount}</div>
               </div>
-              <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Timer Policy</div>
-                <div className="font-mono-tabular mt-0.5 text-base font-semibold">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Timer Mode</div>
+                <div className="font-mono-tabular mt-1 text-lg font-bold">
                   {isStopwatch ? 'No Limit' : formatSecondsHuman(quizInfo.timeLimitSeconds)}
                 </div>
               </div>
-              <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Marks / Question</div>
-                <div className="font-mono-tabular mt-0.5 text-base font-semibold">+{quizInfo.marksPerCorrect}</div>
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Marks / Q</div>
+                <div className="font-mono-tabular mt-1 text-lg font-bold">+{quizInfo.marksPerCorrect}</div>
               </div>
-              <div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">Maximum Score</div>
-                <div className="font-mono-tabular mt-0.5 text-base font-semibold">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Max Score</div>
+                <div className="font-mono-tabular mt-1 text-lg font-bold">
                   {quizInfo.questionCount * quizInfo.marksPerCorrect}
                 </div>
               </div>
@@ -383,8 +390,8 @@ export default function ParticipantArena({
 
             <form onSubmit={handleRegister} className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
-                  Full Name <span className="text-red-600">*</span>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                  Participant Full Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -393,15 +400,15 @@ export default function ParticipantArena({
                   maxLength={80}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your full name"
-                  className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#1e3a5f] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  placeholder="Enter your full name for the leaderboard"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
-                    Roll No / Candidate ID <span className="text-xs font-normal text-slate-400">(optional)</span>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Roll No / ID <span className="text-xs font-normal text-slate-400">(optional)</span>
                   </label>
                   <input
                     type="text"
@@ -409,53 +416,52 @@ export default function ParticipantArena({
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder="e.g. CS-104"
-                    className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#1e3a5f] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
-                    Department / Batch <span className="text-xs font-normal text-slate-400">(optional)</span>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Department / Team <span className="text-xs font-normal text-slate-400">(optional)</span>
                   </label>
                   <input
                     type="text"
                     maxLength={80}
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    placeholder="e.g. Computer Science"
-                    className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#1e3a5f] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    placeholder="e.g. CSE / Team Alpha"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200">
-                  Email or Phone <span className="text-xs font-normal text-slate-400">(optional, visible to administrator)</span>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                  Email or Phone <span className="text-xs font-normal text-slate-400">(optional, visible to Admin)</span>
                 </label>
                 <input
                   type="text"
                   maxLength={120}
                   value={contact}
                   onChange={(e) => setContact(e.target.value)}
-                  placeholder="e.g. name@institution.edu"
-                  className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#1e3a5f] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  placeholder="e.g. student@college.edu or +91 98..."
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 />
               </div>
 
               {error && (
-                <div className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-600 dark:text-rose-400">
                   {error}
                 </div>
               )}
 
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  disabled={submittingReg}
-                  className="w-full rounded-md bg-[#1e3a5f] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#162d4a] disabled:opacity-60"
-                >
-                  {submittingReg ? 'Registering Candidate...' : 'Continue to Instructions'}
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={submittingReg}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3.5 text-base font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-500 disabled:opacity-60"
+              >
+                <UserCheck className="h-5 w-5" />
+                <span>{submittingReg ? 'Registering...' : 'Register & Review Instructions'}</span>
+              </button>
             </form>
           </div>
         </div>
@@ -464,78 +470,93 @@ export default function ParticipantArena({
   }
 
   // ==========================================
-  // STAGE 2: EXAMINATION INSTRUCTIONS
+  // STAGE 2: INSTRUCTIONS & START BUTTON
   // ==========================================
   if (status === 'registered') {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-6 py-5 dark:border-slate-800 dark:bg-slate-950/60">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                General Examination Instructions
-              </p>
-              <h1 className="mt-1 text-xl font-semibold text-slate-900 dark:text-slate-100">
-                {attempt.quiz.title}
-              </h1>
-            </div>
-            <div className="rounded-md border border-slate-200 bg-white px-3.5 py-2 text-right dark:border-slate-700 dark:bg-slate-900">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Candidate</div>
-              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {participant.name}
-                {participant.identifier ? ` (${participant.identifier})` : ''}
+      <div className="mx-auto max-w-3xl animate-fade-in px-4 py-8 sm:px-6">
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900">
+          <div className="border-b border-slate-200 p-6 dark:border-slate-800 sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  Pre-Exam Briefing
+                </span>
+                <h1 className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">
+                  {attempt.quiz.title}
+                </h1>
+              </div>
+              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-right">
+                <div className="text-[11px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">
+                  Registered Competitor
+                </div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  {participant.name}
+                  {participant.identifier ? ` (${participant.identifier})` : ''}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="space-y-6 p-6">
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950/50">
-              <h2 className="mb-2.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Please read carefully before starting
+          <div className="space-y-6 p-6 sm:p-8">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950/60">
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                <ShieldCheck className="h-4 w-4 text-indigo-500" />
+                Exam Rules & Winner Selection
               </h2>
-              <div className="whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+              <div className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                 {attempt.quiz.instructions ||
-                  '1. Your timer starts when you click Start Examination.\n2. Highest correct answers wins; ties are broken by least completion time.\n3. Once submitted, answers cannot be modified.'}
+                  '• Stopwatch starts immediately when you click Start Exam Now.\n• Highest correct answers wins; ties are won by least completion time.'}
               </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-md border border-slate-200 p-3.5 dark:border-slate-800">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Timing Rule</div>
-                <div className="font-mono-tabular mt-0.5 text-sm font-semibold">
-                  {isStopwatch ? 'No Time Limit' : formatSecondsHuman(attempt.quiz.timeLimitSeconds)}
+              <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+                {isStopwatch ? <Timer className="h-5 w-5 text-emerald-500" /> : <Clock className="h-5 w-5 text-indigo-500" />}
+                <div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Timer Mode</div>
+                  <div className="font-mono-tabular font-bold">
+                    {isStopwatch ? 'No Time Limit' : formatSecondsHuman(attempt.quiz.timeLimitSeconds)}
+                  </div>
                 </div>
               </div>
-              <div className="rounded-md border border-slate-200 p-3.5 dark:border-slate-800">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Total Questions</div>
-                <div className="font-mono-tabular mt-0.5 text-sm font-semibold">{attempt.quiz.questionCount}</div>
+              <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+                <LayoutList className="h-5 w-5 text-violet-500" />
+                <div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Questions</div>
+                  <div className="font-bold">{attempt.quiz.questionCount} Total</div>
+                </div>
               </div>
-              <div className="rounded-md border border-slate-200 p-3.5 dark:border-slate-800">
-                <div className="text-xs text-slate-500 dark:text-slate-400">Timer Integrity</div>
-                <div className="mt-0.5 text-sm font-semibold">Server-Synchronized</div>
+              <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+                <Lock className="h-5 w-5 text-emerald-500" />
+                <div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Anti-Tamper</div>
+                  <div className="font-bold">Server Clock</div>
+                </div>
               </div>
             </div>
 
             {error && (
-              <div className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-600 dark:text-rose-400">
                 {error}
               </div>
             )}
 
-            <div className="flex flex-col gap-3 border-t border-slate-200 pt-5 dark:border-slate-800 sm:flex-row sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row">
               <button
                 type="button"
                 onClick={handleResetForNewParticipant}
-                className="rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
-                Change Candidate
+                Switch Participant
               </button>
               <button
                 type="button"
                 onClick={handleStartQuiz}
-                className="rounded-md bg-[#1e3a5f] px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#162d4a]"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3.5 text-base font-bold text-white shadow-lg shadow-indigo-500/25 transition hover:from-indigo-500 hover:to-violet-500"
               >
-                Start Examination
+                <Play className="h-5 w-5 fill-current" />
+                <span>Start Exam Now</span>
               </button>
             </div>
           </div>
@@ -545,18 +566,29 @@ export default function ParticipantArena({
   }
 
   // ==========================================
-  // STAGE 3: EXAMINATION INTERFACE
+  // STAGE 3: ACTIVE EXAM ARENA
   // ==========================================
   if (status === 'in_progress') {
     const totalMs = attempt.quiz.timeLimitSeconds * 1000;
     const activeQuestion = questions[currentIdx];
+
+    const renderQuestionPrompt = (q) => {
+      return (
+        <div className="space-y-4">
+          {q.circuitSpec && <CircuitDiagram spec={q.circuitSpec} />}
+          <h2 className="text-lg font-bold leading-snug text-slate-900 dark:text-white sm:text-xl">
+            {q.questionText}
+          </h2>
+        </div>
+      );
+    };
 
     const renderOptionButtons = (q) => {
       const visibleKeys = getVisibleOptionKeys(q.options);
       const isBinary = visibleKeys.length === 2;
 
       return (
-        <div className={`mt-5 ${isBinary ? 'grid grid-cols-2 gap-3 sm:max-w-md' : 'space-y-2.5'}`}>
+        <div className={`mt-6 ${isBinary ? 'grid grid-cols-2 gap-4' : 'space-y-3'}`}>
           {visibleKeys.map((key, optIdx) => {
             const isSelected = answers[q.id] === key;
             return (
@@ -564,26 +596,36 @@ export default function ParticipantArena({
                 key={key}
                 type="button"
                 onClick={() => handleSelectOption(q.id, key)}
-                className={`flex w-full items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors ${
+                className={`group flex w-full items-center ${
+                  isBinary ? 'justify-center flex-col py-6 gap-2' : 'gap-4 p-4 text-left'
+                } rounded-2xl border transition-all ${
                   isSelected
-                    ? 'border-[#1e3a5f] bg-[#1e3a5f]/5 text-slate-900 ring-1 ring-[#1e3a5f] dark:border-blue-400 dark:bg-blue-950/40 dark:text-slate-100'
-                    : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800/70'
+                    ? 'border-indigo-500 bg-indigo-500/10 ring-2 ring-indigo-500/20 dark:border-indigo-400 dark:bg-indigo-500/15'
+                    : 'border-slate-200 bg-slate-50/50 hover:border-indigo-300 hover:bg-white dark:border-slate-800 dark:bg-slate-950/50 dark:hover:border-slate-700 dark:hover:bg-slate-800/60'
                 }`}
               >
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${
+                  className={`font-mono-tabular flex shrink-0 items-center justify-center rounded-xl font-bold transition ${
+                    isBinary ? 'h-12 w-12 text-2xl' : 'h-9 w-9 text-sm'
+                  } ${
                     isSelected
-                      ? 'border-[#1e3a5f] bg-[#1e3a5f] text-white dark:border-blue-400 dark:bg-blue-500'
-                      : 'border-slate-400 text-slate-600 dark:border-slate-600 dark:text-slate-400'
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-white text-slate-700 ring-1 ring-slate-200 group-hover:ring-indigo-300 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'
                   }`}
                 >
-                  {isBinary ? '' : key}
-                </span>
-                <span className="flex-1 text-sm font-medium sm:text-base">
-                  {isBinary ? `Output ${q.options[key]}` : q.options[key]}
+                  {isBinary ? q.options[key] : key}
                 </span>
                 {!isBinary && (
-                  <span className="hidden text-xs text-slate-400 sm:inline">Key {optIdx + 1}</span>
+                  <span className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100 sm:text-base">
+                    {q.options[key]}
+                  </span>
+                )}
+                {isBinary ? (
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Output {q.options[key]}
+                  </span>
+                ) : (
+                  <span className="hidden text-[11px] font-semibold text-slate-400 sm:inline">[{optIdx + 1}]</span>
                 )}
               </button>
             );
@@ -593,63 +635,69 @@ export default function ParticipantArena({
     };
 
     return (
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        {/* Examination Top Bar */}
-        <div className="sticky top-[62px] z-30 mb-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="mx-auto max-w-6xl animate-fade-in px-4 py-6 sm:px-6">
+        {/* Sticky Arena Control Bar */}
+        <div className="sticky top-[68px] z-30 mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-md backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              {attempt.quiz.title} &bull; Candidate: <strong className="text-slate-800 dark:text-slate-200">{participant.name}</strong>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <span>{attempt.quiz.title}</span>
+              <span>&bull;</span>
+              <span className="text-indigo-600 dark:text-indigo-400">{participant.name}</span>
             </div>
             <div className="mt-1 flex items-center gap-3">
-              <span className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {answeredCount} of {questions.length} answered
+              <span className="font-mono-tabular text-sm font-bold text-slate-900 dark:text-white">
+                {answeredCount} / {questions.length} Answered
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                {saveState === 'saving' ? 'Saving response...' : saveState === 'saved' ? 'Response saved' : ''}
+                {saveState === 'saving'
+                  ? 'Saving...'
+                  : saveState === 'saved'
+                    ? 'Synced'
+                    : 'Auto-save on'}
               </span>
             </div>
             <div className="mt-2 h-1.5 w-48 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800 sm:w-64">
               <div
-                className="h-full bg-[#1e3a5f] transition-all duration-200 dark:bg-blue-500"
+                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300"
                 style={{ width: `${questions.length ? (answeredCount / questions.length) * 100 : 0}%` }}
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-3">
             {hasLogicCircuits && (
               <button
                 type="button"
                 onClick={() => setShowCheatSheet((s) => !s)}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
                   showCheatSheet
-                    ? 'border-[#1e3a5f] bg-[#1e3a5f]/10 text-[#1e3a5f] dark:border-blue-400 dark:text-blue-300'
-                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    ? 'border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300'
                 }`}
               >
                 <BookOpen className="h-3.5 w-3.5" />
-                <span>Gate Reference</span>
+                <span>Gate Cheat Sheet</span>
               </button>
             )}
 
-            <div className="hidden items-center rounded-md border border-slate-300 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-950 sm:flex">
+            <div className="hidden items-center rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-950 sm:flex">
               <button
                 type="button"
                 onClick={() => setViewMode('single')}
-                className={`rounded px-2.5 py-1 text-xs font-medium ${
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                   viewMode === 'single'
-                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100'
+                    ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-400'
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                Single Question
+                One-by-One
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('all')}
-                className={`rounded px-2.5 py-1 text-xs font-medium ${
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                   viewMode === 'all'
-                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100'
+                    ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-400'
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
@@ -662,50 +710,48 @@ export default function ParticipantArena({
               remainingMs={remainingMs}
               elapsedMs={elapsedMs}
               totalMs={totalMs}
+              compact
             />
 
             <button
               type="button"
               onClick={() => setShowSubmitModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-800"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-500"
             >
               <Send className="h-4 w-4" />
-              <span>Submit Exam</span>
+              <span>Submit</span>
             </button>
           </div>
         </div>
 
-        {/* Logic Gate Reference Sheet */}
+        {/* Collapsible Logic Gate Cheat Sheet */}
         {showCheatSheet && (
-          <div className="mb-6 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-2.5 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                Logic Gate Truth Reference
+          <div className="mb-6 animate-fade-in rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-4 dark:bg-indigo-500/10">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                Logic Gate Quick Reference
               </h3>
               <button
                 type="button"
                 onClick={() => setShowCheatSheet(false)}
-                className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white"
               >
-                Close
+                Hide
               </button>
             </div>
             <div className="grid gap-2 text-xs sm:grid-cols-4 lg:grid-cols-7">
               {[
-                ['AND', '1 only if all inputs are 1'],
-                ['OR', '1 if at least one input is 1'],
-                ['NOT', 'Inverts input (0→1, 1→0)'],
+                ['AND', '1 only if all are 1'],
+                ['OR', '1 if at least one is 1'],
+                ['NOT', 'Inverts (0→1, 1→0)'],
                 ['XOR', '1 if inputs differ'],
-                ['NAND', 'Inverted AND'],
-                ['NOR', 'Inverted OR'],
+                ['NAND', 'Opposite of AND'],
+                ['NOR', 'Opposite of OR'],
                 ['XNOR', '1 if inputs match'],
               ].map(([gate, desc]) => (
-                <div
-                  key={gate}
-                  className="rounded border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950"
-                >
-                  <div className="font-mono-tabular font-semibold text-[#1e3a5f] dark:text-blue-400">{gate}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">{desc}</div>
+                <div key={gate} className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="font-mono-tabular font-extrabold text-indigo-600 dark:text-indigo-400">{gate}</div>
+                  <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">{desc}</div>
                 </div>
               ))}
             </div>
@@ -713,17 +759,17 @@ export default function ParticipantArena({
         )}
 
         {error && (
-          <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+          <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-600 dark:text-rose-400">
             {error}
           </div>
         )}
 
         {viewMode === 'single' && activeQuestion ? (
           <div className="grid gap-6 lg:grid-cols-12">
-            {/* Main Question Panel */}
-            <div className="rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 lg:col-span-8">
-              <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-                <span className="font-mono-tabular text-sm font-semibold text-[#1e3a5f] dark:text-blue-400">
+            {/* Main Question Card */}
+            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8 lg:col-span-8">
+              <div className="mb-5 flex items-center justify-between gap-2">
+                <span className="font-mono-tabular rounded-lg bg-indigo-500/10 px-3 py-1 text-xs font-bold text-indigo-600 dark:text-indigo-400">
                   Question {activeQuestion.index} of {questions.length}
                 </span>
                 <button
@@ -731,38 +777,26 @@ export default function ParticipantArena({
                   onClick={() =>
                     setFlagged((prev) => ({ ...prev, [activeQuestion.id]: !prev[activeQuestion.id] }))
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
                     flagged[activeQuestion.id]
-                      ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-                      : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                      : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-800'
                   }`}
                 >
                   <Flag className="h-3.5 w-3.5" />
-                  <span>{flagged[activeQuestion.id] ? 'Marked for Review' : 'Mark for Review'}</span>
+                  <span>{flagged[activeQuestion.id] ? 'Marked' : 'Mark Review'}</span>
                 </button>
               </div>
 
-              <div className="space-y-4">
-                {activeQuestion.circuitSpec && <CircuitDiagram spec={activeQuestion.circuitSpec} />}
-                <h2 className="text-base font-medium leading-relaxed text-slate-900 dark:text-slate-100 sm:text-lg">
-                  {activeQuestion.questionText}
-                </h2>
-              </div>
-
+              {renderQuestionPrompt(activeQuestion)}
               {renderOptionButtons(activeQuestion)}
 
-              {answers[activeQuestion.id] && (
-                <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-                  Selected answer: <strong>{activeQuestion.options[answers[activeQuestion.id]]}</strong>
-                </p>
-              )}
-
-              <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-4 dark:border-slate-800">
+              <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-5 dark:border-slate-800">
                 <button
                   type="button"
                   disabled={currentIdx === 0}
                   onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   <span>Previous</span>
@@ -772,7 +806,7 @@ export default function ParticipantArena({
                   <button
                     type="button"
                     onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
-                    className="inline-flex items-center gap-1 rounded-md bg-[#1e3a5f] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#162d4a]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-500"
                   >
                     <span>Next</span>
                     <ChevronRight className="h-4 w-4" />
@@ -781,20 +815,20 @@ export default function ParticipantArena({
                   <button
                     type="button"
                     onClick={() => setShowSubmitModal(true)}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-800"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-500"
                   >
                     <Send className="h-4 w-4" />
-                    <span>Review &amp; Submit</span>
+                    <span>Finish & Submit</span>
                   </button>
                 )}
               </div>
             </div>
 
             {/* Question Palette */}
-            <aside className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 lg:col-span-4">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Question Palette</h3>
+            <aside className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-4">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Question Navigator</h3>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Select any question number to jump directly.
+                Tip: Use keys 0/1 (or 1–4) and arrow keys to move faster.
               </p>
 
               <div className="mt-4 grid grid-cols-6 gap-2 sm:grid-cols-5">
@@ -807,66 +841,60 @@ export default function ParticipantArena({
                       key={q.id}
                       type="button"
                       onClick={() => setCurrentIdx(idx)}
-                      className={`font-mono-tabular relative flex h-9 items-center justify-center rounded border text-xs font-medium transition-colors ${
-                        isCurrent ? 'ring-2 ring-[#1e3a5f] ring-offset-1 dark:ring-blue-400 dark:ring-offset-slate-900' : ''
+                      className={`font-mono-tabular relative flex h-9 items-center justify-center rounded-xl text-xs font-bold transition ${
+                        isCurrent ? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-900' : ''
                       } ${
                         isAnswered
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                          : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                          ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'border border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                       }`}
                     >
                       {idx + 1}
-                      {isFlagged && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-500" />}
+                      {isFlagged && (
+                        <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-500" />
+                      )}
                     </button>
                   );
                 })}
               </div>
 
-              <div className="mt-5 space-y-2 border-t border-slate-200 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded border border-emerald-400 bg-emerald-50 dark:bg-emerald-950" />
-                    Answered
-                  </span>
-                  <span className="font-mono-tabular font-medium">{answeredCount}</span>
+              <div className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                <div className="flex items-center gap-2">
+                  <span className="h-3 w-3 rounded bg-emerald-500/30 ring-1 ring-emerald-500" />
+                  <span>Answered ({answeredCount})</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded border border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-800" />
-                    Not Answered
-                  </span>
-                  <span className="font-mono-tabular font-medium">{questions.length - answeredCount}</span>
+                <div className="flex items-center gap-2">
+                  <span className="h-3 w-3 rounded bg-slate-200 dark:bg-slate-700" />
+                  <span>Unanswered ({questions.length - answeredCount})</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded-full bg-amber-500" />
-                    Marked for Review
-                  </span>
-                  <span className="font-mono-tabular font-medium">{flaggedCount}</span>
+                <div className="flex items-center gap-2">
+                  <span className="h-3 w-3 rounded-full bg-amber-500" />
+                  <span>Marked for Review</span>
                 </div>
               </div>
             </aside>
           </div>
         ) : (
           /* ALL-TOGETHER VIEW */
-          <div className="space-y-4">
+          <div className="space-y-5">
             {questions.map((q) => (
               <div
                 key={q.id}
-                className="rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+                className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
               >
-                <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
-                  <span className="font-mono-tabular text-xs font-semibold text-[#1e3a5f] dark:text-blue-400">
-                    Question {q.index} of {questions.length}
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="font-mono-tabular rounded-lg bg-indigo-500/10 px-2.5 py-1 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                    Question {q.index}
                   </span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {answers[q.id] ? `Selected: ${q.options[answers[q.id]]}` : 'Not answered'}
-                  </span>
+                  {answers[q.id] ? (
+                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                      Selected: {q.options[answers[q.id]]}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-slate-400">Unanswered</span>
+                  )}
                 </div>
-                <div className="space-y-4">
-                  {q.circuitSpec && <CircuitDiagram spec={q.circuitSpec} />}
-                  <h3 className="text-base font-medium text-slate-900 dark:text-slate-100">{q.questionText}</h3>
-                </div>
+                {renderQuestionPrompt(q)}
                 {renderOptionButtons(q)}
               </div>
             ))}
@@ -875,46 +903,39 @@ export default function ParticipantArena({
               <button
                 type="button"
                 onClick={() => setShowSubmitModal(true)}
-                className="inline-flex items-center gap-2 rounded-md bg-emerald-700 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-800"
+                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-8 py-3.5 text-base font-bold text-white shadow-lg transition hover:bg-emerald-500"
               >
-                <Send className="h-4 w-4" />
-                <span>Submit Examination</span>
+                <Send className="h-5 w-5" />
+                <span>Submit Final Answers</span>
               </button>
             </div>
           </div>
         )}
 
-        {/* Confirmation Modal */}
+        {/* Submit Confirmation Modal */}
         {showSubmitModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-            <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-lg dark:border-slate-800 dark:bg-slate-900">
-              <div className="mb-3 flex items-center gap-2.5 text-slate-900 dark:text-slate-100">
-                <HelpCircle className="h-5 w-5 text-[#1e3a5f] dark:text-blue-400" />
-                <h3 className="text-lg font-semibold">Confirm Final Submission</h3>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md animate-fade-in rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-500">
+                <HelpCircle className="h-6 w-6" />
               </div>
-              <p className="text-sm text-slate-600 dark:text-slate-400">
-                Are you sure you want to submit your examination? Your completion time will be locked on the server and
-                answers cannot be changed afterward.
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white">Submit Your Exam?</h3>
+              <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+                Your completion time will stop on the server the instant you confirm. You cannot edit answers afterward.
               </p>
 
-              <div className="mt-4 divide-y divide-slate-200 rounded-md border border-slate-200 bg-slate-50 text-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-950">
-                <div className="flex justify-between px-4 py-2.5">
-                  <span className="text-slate-600 dark:text-slate-400">Answered Questions</span>
-                  <span className="font-mono-tabular font-semibold text-emerald-700 dark:text-emerald-400">
+              <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-3.5 text-center dark:bg-slate-950">
+                <div>
+                  <div className="text-xs text-slate-500">Answered</div>
+                  <div className="font-mono-tabular text-lg font-bold text-emerald-600 dark:text-emerald-400">
                     {answeredCount}
-                  </span>
+                  </div>
                 </div>
-                <div className="flex justify-between px-4 py-2.5">
-                  <span className="text-slate-600 dark:text-slate-400">Marked for Review</span>
-                  <span className="font-mono-tabular font-semibold text-amber-700 dark:text-amber-400">
-                    {flaggedCount}
-                  </span>
-                </div>
-                <div className="flex justify-between px-4 py-2.5">
-                  <span className="text-slate-600 dark:text-slate-400">Unanswered Questions</span>
-                  <span className="font-mono-tabular font-semibold text-slate-700 dark:text-slate-300">
+                <div>
+                  <div className="text-xs text-slate-500">Unanswered</div>
+                  <div className="font-mono-tabular text-lg font-bold text-amber-600 dark:text-amber-400">
                     {questions.length - answeredCount}
-                  </span>
+                  </div>
                 </div>
               </div>
 
@@ -922,17 +943,17 @@ export default function ParticipantArena({
                 <button
                   type="button"
                   onClick={() => setShowSubmitModal(false)}
-                  className="flex-1 rounded-md border border-slate-300 bg-white py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
-                  Return to Exam
+                  Keep Answering
                 </button>
                 <button
                   type="button"
                   disabled={isSubmittingQuiz}
                   onClick={() => handleFinalSubmit(false)}
-                  className="flex-1 rounded-md bg-emerald-700 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
+                  className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-60"
                 >
-                  {isSubmittingQuiz ? 'Submitting...' : 'Submit Final Answers'}
+                  {isSubmittingQuiz ? 'Scoring...' : 'Confirm Submit'}
                 </button>
               </div>
             </div>
@@ -943,96 +964,107 @@ export default function ParticipantArena({
   }
 
   // ==========================================
-  // STAGE 4: OFFICIAL RESULTS PAGE
+  // STAGE 4: OFFICIAL RESULT & ANSWER REVIEW
   // ==========================================
   const rankInfo = attempt.rankInfo;
   const isWinner = rankInfo?.isWinner;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-slate-50 px-6 py-5 dark:border-slate-800 dark:bg-slate-950/60">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {participant.status === 'timed_out' ? 'Time Expired — Auto-Submitted' : 'Official Examination Result'}
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
-              {participant.name}
-            </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400">{attempt.quiz.title}</p>
-          </div>
-
-          {rankInfo && (
-            <div className="rounded-md border border-slate-300 bg-white px-4 py-2.5 text-center dark:border-slate-700 dark:bg-slate-900">
-              <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {isWinner ? 'Current Rank (1st)' : 'Current Rank'}
+    <div className="mx-auto max-w-4xl animate-fade-in space-y-6 px-4 py-8 sm:px-6">
+      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <div
+          className={`p-6 text-white sm:p-8 ${
+            isWinner
+              ? 'bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600'
+              : 'bg-gradient-to-br from-indigo-600 via-violet-700 to-slate-900'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wider backdrop-blur-sm">
+                {isWinner ? <Trophy className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+                <span>
+                  {participant.status === 'timed_out' ? 'Time Expired — Auto Submitted' : 'Official Exam Receipt'}
+                </span>
               </div>
-              <div className="font-mono-tabular text-2xl font-semibold text-[#1e3a5f] dark:text-blue-400">
-                #{rankInfo.rank}
-                <span className="text-sm font-normal text-slate-500"> / {rankInfo.totalRanked}</span>
-              </div>
+              <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">
+                {isWinner ? `1st Place Leader: ${participant.name}!` : `Completed, ${participant.name}!`}
+              </h1>
+              <p className="mt-1 text-sm text-white/85">{attempt.quiz.title}</p>
             </div>
-          )}
+
+            {rankInfo && (
+              <div className="rounded-2xl border border-white/25 bg-black/20 px-5 py-3 text-center backdrop-blur-md">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">Current Rank</div>
+                <div className="font-mono-tabular text-3xl font-extrabold">
+                  #{rankInfo.rank}
+                  <span className="text-base font-medium text-white/70"> / {rankInfo.totalRanked}</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="p-6">
+        <div className="p-6 sm:p-8">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Total Score</div>
-              <div className="font-mono-tabular mt-1 text-xl font-semibold text-slate-900 dark:text-slate-100">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Score</div>
+              <div className="font-mono-tabular mt-1 text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">
                 {participant.totalScore}
-                <span className="text-sm font-normal text-slate-400"> / {participant.maxPossibleScore}</span>
+                <span className="text-sm font-medium text-slate-400"> / {participant.maxPossibleScore}</span>
               </div>
             </div>
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Correct Answers</div>
-              <div className="font-mono-tabular mt-1 text-xl font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Correct Answers</div>
+              <div className="font-mono-tabular mt-1 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
                 {participant.correctCount}
-                <span className="text-sm font-normal text-slate-400"> / {questions.length}</span>
+                <span className="text-sm font-medium text-slate-400"> / {questions.length}</span>
               </div>
             </div>
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Completion Time</div>
-              <div className="font-mono-tabular mt-1 text-xl font-semibold text-slate-900 dark:text-slate-100">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Completion Time</div>
+              <div className="font-mono-tabular mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">
                 {formatDurationPrecise(participant.timeTakenMs)}
               </div>
             </div>
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Longest Streak</div>
-              <div className="font-mono-tabular mt-1 text-xl font-semibold text-slate-900 dark:text-slate-100">
-                {participant.bestStreak}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Best Streak</div>
+              <div className="font-mono-tabular mt-1 text-2xl font-extrabold text-amber-500">
+                {participant.bestStreak} in a row
               </div>
             </div>
           </div>
 
           {rankInfo?.tieBreakNote && (
-            <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-300">
-              {rankInfo.tieBreakNote}
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              <Award className="h-4 w-4 shrink-0" />
+              <span>{rankInfo.tieBreakNote}</span>
             </div>
           )}
 
-          <div className="mt-6 flex flex-wrap gap-3 border-t border-slate-200 pt-5 dark:border-slate-800">
+          <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => onOpenLeaderboard(attempt.quiz.id)}
-              className="rounded-md bg-[#1e3a5f] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#162d4a]"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-500"
             >
-              View Official Standings
+              <Trophy className="h-4 w-4" />
+              <span>View Live Leaderboard</span>
             </button>
             <button
               type="button"
               onClick={handleResetForNewParticipant}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <RotateCcw className="h-4 w-4" />
-              <span>Register New Candidate</span>
+              <span>New Participant</span>
             </button>
             <button
               type="button"
               onClick={onExitToLobby}
-              className="rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              All Examinations
+              <span>All Exams</span>
             </button>
           </div>
         </div>
@@ -1040,26 +1072,26 @@ export default function ParticipantArena({
 
       {/* Answer Key Review */}
       <section className="space-y-4">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Answer Review</h2>
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Question-by-Question Review</h2>
         {questions.map((q) => {
           const isCorrect = q.isCorrect;
           const visibleKeys = getVisibleOptionKeys(q.options);
           return (
             <div
               key={q.id}
-              className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+              className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
             >
-              <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
-                <span className="font-mono-tabular text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="font-mono-tabular text-xs font-bold text-slate-500 dark:text-slate-400">
                   Question {q.index}
                 </span>
                 {isCorrect ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Correct (+{attempt.quiz.marksPerCorrect})
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-xs font-bold text-rose-600 dark:text-rose-400">
                     <XCircle className="h-3.5 w-3.5" />
                     {q.selectedOption ? 'Incorrect' : 'Unanswered'}
                   </span>
@@ -1072,38 +1104,34 @@ export default function ParticipantArena({
                 </div>
               )}
 
-              <p className="whitespace-pre-line text-sm font-medium text-slate-900 dark:text-slate-100">
-                {q.questionText}
-              </p>
+              <p className="whitespace-pre-line font-semibold text-slate-900 dark:text-white">{q.questionText}</p>
 
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {visibleKeys.map((key) => {
                   const isAnswer = q.correctOption === key;
                   const isChosen = q.selectedOption === key;
-                  let style = 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/50';
+                  let style = 'border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-950/40';
                   if (isAnswer) {
-                    style = 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200';
+                    style = 'border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200';
                   } else if (isChosen && !isAnswer) {
-                    style = 'border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200';
+                    style = 'border-rose-500/50 bg-rose-500/10 text-rose-800 dark:text-rose-200';
                   }
 
                   return (
-                    <div key={key} className={`flex items-center justify-between gap-2 rounded border px-3 py-2 text-sm ${style}`}>
-                      <span>
-                        <strong className="font-mono-tabular mr-1.5">
-                          {visibleKeys.length === 2 ? 'Output' : `${key}.`}
-                        </strong>
-                        {q.options[key]}
+                    <div key={key} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-sm ${style}`}>
+                      <span className="font-mono-tabular font-bold">
+                        {visibleKeys.length === 2 ? 'Output:' : `${key}.`}
                       </span>
-                      {isChosen && <span className="text-xs font-medium opacity-75">Your selection</span>}
+                      <span className="flex-1 font-semibold">{q.options[key]}</span>
+                      {isChosen && <CircleDot className="h-4 w-4 shrink-0 opacity-75" title="Your choice" />}
                     </div>
                   );
                 })}
               </div>
 
               {q.explanation && (
-                <p className="mt-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
-                  <strong>Note:</strong> {q.explanation}
+                <p className="mt-3 rounded-xl bg-indigo-500/5 px-3.5 py-2 text-xs text-slate-600 dark:text-slate-300">
+                  <strong className="text-indigo-600 dark:text-indigo-400">Explanation:</strong> {q.explanation}
                 </p>
               )}
             </div>
