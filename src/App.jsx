@@ -47,7 +47,7 @@ function getCodeParamFromLocation() {
 export default function App() {
   const [darkMode, setDarkMode] = useState(() => {
     const saved = localStorage.getItem('sscs_theme');
-    return saved ? saved === 'dark' : true;
+    return saved ? saved === 'dark' : false;
   });
 
   const initialRoute = getRouteFromLocation();
@@ -158,7 +158,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <Header
         portalMode={portalMode}
         activeView={activeView}
@@ -171,7 +171,7 @@ export default function App() {
         isQuizLocked={isQuizLocked}
       />
 
-      <main className="pb-16">
+      <main className="flex-1 pb-12">
         {activeView === 'lobby' && (
           <LobbyView
             quizzes={quizzes}
@@ -211,6 +211,13 @@ export default function App() {
           />
         )}
       </main>
+
+      <footer className="border-t border-slate-200 bg-white py-5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
+          <span>SSCS Examination Portal &bull; Online Timed Assessment System</span>
+          <span>All examination timestamps are recorded and verified by the server.</span>
+        </div>
+      </footer>
     </div>
   );
 }

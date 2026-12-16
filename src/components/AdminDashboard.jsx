@@ -2,27 +2,19 @@ import React, { useEffect, useState } from 'react';
 import {
   Check,
   CheckCircle2,
-  Clock,
   Copy,
-  Crown,
   Download,
   Edit3,
   ExternalLink,
   Eye,
-  Flame,
   KeyRound,
-  Layers,
-  Link2,
+  Lock,
   LogOut,
   Plus,
   RefreshCw,
   Save,
   Search,
-  Settings,
-  Shield,
   Trash2,
-  Trophy,
-  Users,
   X,
   XCircle,
 } from 'lucide-react';
@@ -31,7 +23,7 @@ import { formatDateTime, formatDurationPrecise, formatSecondsHuman, toLocalDatet
 import CircuitDiagram from './CircuitDiagram';
 
 const EMPTY_QUESTION = {
-  questionType: '4opt', // '4opt' | '2opt'
+  questionType: '4opt',
   questionText: '',
   optionA: '',
   optionB: '',
@@ -46,7 +38,7 @@ const EMPTY_QUIZ = {
   code: '',
   description: '',
   instructions:
-    '1. Timer starts automatically when you click Start Exam.\n2. Highest number of correct answers wins; ties are won by least completion time.',
+    '1. Timer starts automatically when you click Start Examination.\n2. Highest number of correct answers wins; ties are won by least completion time.',
   timerMode: 'stopwatch',
   timeLimitSeconds: 0,
   marksPerCorrect: 1,
@@ -80,7 +72,6 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
   const [editingQuestionId, setEditingQuestionId] = useState(null);
   const [questionForm, setQuestionForm] = useState(EMPTY_QUESTION);
 
-  // Participant detail modal + filters
   const [participantFilter, setParticipantFilter] = useState('all');
   const [participantSearch, setParticipantSearch] = useState('');
   const [selectedParticipantDetail, setSelectedParticipantDetail] = useState(null);
@@ -96,7 +87,9 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
   const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
   const isHashRouting = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
   const buildPortalUrl = (subpath, query = '') =>
-    isHashRouting ? `${origin}${basePath}/${query}#!/${subpath.replace(/^\//, '')}`.replace('#!/', '#/') : `${origin}${basePath}${subpath}${query}`;
+    isHashRouting
+      ? `${origin}${basePath}/${query}#!/${subpath.replace(/^\//, '')}`.replace('#!/', '#/')
+      : `${origin}${basePath}${subpath}${query}`;
 
   function copyLink(key, url) {
     navigator.clipboard?.writeText(url).catch(() => {});
@@ -217,7 +210,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
       setNewQuiz(EMPTY_QUIZ);
       await loadOverview(res.quiz.id);
       onQuizzesChanged?.();
-      flash('New exam created!');
+      flash('Examination created.');
     } catch (err) {
       setError(err.message);
     }
@@ -243,7 +236,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
       });
       await loadOverview(selectedQuizId);
       onQuizzesChanged?.();
-      flash('Exam settings saved.');
+      flash('Examination settings saved.');
     } catch (err) {
       setError(err.message);
     }
@@ -251,7 +244,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
 
   async function handleDeleteQuiz() {
     if (!selectedQuizId || !quizDetail) return;
-    if (!window.confirm(`Delete "${quizDetail.quiz.title}" and all its questions & results?`)) return;
+    if (!window.confirm(`Delete "${quizDetail.quiz.title}" and all its questions and candidate records?`)) return;
     try {
       await apiRequest(`/api/admin/quizzes/${encodeURIComponent(selectedQuizId)}`, {
         method: 'DELETE',
@@ -259,7 +252,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
       });
       await loadOverview();
       onQuizzesChanged?.();
-      flash('Exam deleted.');
+      flash('Examination deleted.');
     } catch (err) {
       setError(err.message);
     }
@@ -344,7 +337,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
   }
 
   async function handleDeleteParticipant(pid) {
-    if (!window.confirm('Remove this participant entry from results?')) return;
+    if (!window.confirm('Remove this candidate entry from results?')) return;
     try {
       await apiRequest(`/api/admin/participants/${encodeURIComponent(pid)}`, {
         method: 'DELETE',
@@ -352,7 +345,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
       });
       await loadQuizDetail(selectedQuizId);
       onQuizzesChanged?.();
-      flash('Participant entry removed.');
+      flash('Candidate entry removed.');
     } catch (err) {
       setError(err.message);
     }
@@ -392,38 +385,43 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
     }
   }
 
+  // ==========================================
+  // ADMIN SIGN-IN
+  // ==========================================
   if (!adminToken) {
     return (
-      <div className="mx-auto max-w-md animate-fade-in px-4 py-16">
-        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-600 text-white shadow-lg shadow-teal-500/25">
-            <Shield className="h-6 w-6" />
-          </div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">Admin Portal</h1>
-          <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-            Manage exams, stopwatch / timed rules, question banks, and participant rankings.
-          </p>
-
-          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+      <div className="mx-auto max-w-md px-4 py-16">
+        <div className="rounded-lg border border-slate-200 bg-white p-7 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-4 flex items-center gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-[#1e3a5f] text-white">
+              <Lock className="h-5 w-5" />
+            </div>
             <div>
-              <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Admin Passcode
+              <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Administrator Sign In</h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">SSCS Examination Administration</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Administrator Password
               </label>
               <div className="relative">
-                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="password"
                   required
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
-                  placeholder="Enter admin password"
-                  className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm font-semibold focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  placeholder="Enter password"
+                  className="w-full rounded-md border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#1e3a5f] focus:outline-none focus:ring-1 focus:ring-[#1e3a5f] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 />
               </div>
             </div>
 
             {authError && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-500">
+              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
                 {authError}
               </div>
             )}
@@ -431,9 +429,9 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
             <button
               type="submit"
               disabled={loggingIn}
-              className="w-full rounded-xl bg-teal-600 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-teal-500 disabled:opacity-60"
+              className="w-full rounded-md bg-[#1e3a5f] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#162d4a] disabled:opacity-60"
             >
-              {loggingIn ? 'Verifying...' : 'Unlock Admin Portal'}
+              {loggingIn ? 'Verifying...' : 'Sign In'}
             </button>
           </form>
         </div>
@@ -448,48 +446,48 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
   const portalLinks = [
     {
       key: 'exam',
-      label: 'Exam Portal Link (For Participants)',
+      label: 'Exam Portal Link (Candidates)',
       url: buildPortalUrl('/exam'),
     },
     ...(selectedQuiz
       ? [
           {
             key: 'direct',
-            label: `Direct Link (${selectedQuiz.code})`,
+            label: `Direct Exam Link (${selectedQuiz.code})`,
             url: buildPortalUrl('/exam', `?code=${encodeURIComponent(selectedQuiz.code)}`),
           },
         ]
       : []),
     {
       key: 'leaderboard',
-      label: 'Live Leaderboard Link',
+      label: 'Standings & Results Link',
       url: buildPortalUrl('/leaderboard'),
     },
     {
       key: 'admin',
-      label: 'Admin Portal Link (For Organizers)',
+      label: 'Admin Portal Link',
       url: buildPortalUrl('/admin'),
     },
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
       {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white sm:text-3xl">
-            Admin Portal & Exam Studio
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            Examination Administration
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Configure exams, No-Time-Limit speed mode or countdowns, questions, and inspect live rankings.
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Configure examinations, question banks, timing rules, and inspect candidate records.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => loadOverview(selectedQuizId)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 sm:text-sm"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -497,37 +495,36 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
           <button
             type="button"
             onClick={() => setShowCreateQuiz(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-indigo-500"
+            className="inline-flex items-center gap-1.5 rounded-md bg-[#1e3a5f] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#162d4a] sm:text-sm"
           >
             <Plus className="h-4 w-4" />
-            <span>New Exam</span>
+            <span>New Examination</span>
           </button>
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 sm:text-sm"
           >
             <LogOut className="h-4 w-4" />
-            <span>Lock</span>
+            <span>Sign Out</span>
           </button>
         </div>
       </div>
 
-      {/* Shareable Portal Links Card */}
-      <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/5 p-4 dark:bg-indigo-500/10">
-        <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-          <Link2 className="h-4 w-4" />
-          <span>Portal Links</span>
-        </div>
+      {/* Shareable Portal Links */}
+      <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Portal Links
+        </h2>
         <div className="grid gap-3 md:grid-cols-2">
           {portalLinks.map((item) => (
             <div
               key={item.key}
-              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900"
+              className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2 dark:border-slate-800 dark:bg-slate-950/60"
             >
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{item.label}</div>
-                <div className="font-mono-tabular truncate text-xs font-bold text-slate-900 dark:text-white">
+                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{item.label}</div>
+                <div className="font-mono-tabular truncate text-xs font-medium text-slate-900 dark:text-slate-100">
                   {item.url}
                 </div>
               </div>
@@ -535,16 +532,16 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 <button
                   type="button"
                   onClick={() => copyLink(item.key, item.url)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
-                  {copiedKey === item.key ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedKey === item.key ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                   <span>{copiedKey === item.key ? 'Copied' : 'Copy'}</span>
                 </button>
                 <a
                   href={item.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="rounded border border-slate-300 bg-white p-1 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                   title="Open in new tab"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -556,55 +553,43 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
       </div>
 
       {feedback && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
           {feedback}
         </div>
       )}
       {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-600 dark:text-rose-400">
+        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
           {error}
         </div>
       )}
 
-      {/* KPI Strip */}
+      {/* Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Layers className="h-4 w-4 text-indigo-500" />
-            <span>Total Exams</span>
-          </div>
-          <div className="font-mono-tabular mt-1 text-2xl font-extrabold">{stats.totalQuizzes ?? 0}</div>
+        <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="text-xs text-slate-500 dark:text-slate-400">Total Examinations</div>
+          <div className="font-mono-tabular mt-1 text-2xl font-semibold">{stats.totalQuizzes ?? 0}</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Clock className="h-4 w-4 text-emerald-500" />
-            <span>Live Exams</span>
-          </div>
-          <div className="font-mono-tabular mt-1 text-2xl font-extrabold text-emerald-500">
+        <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="text-xs text-slate-500 dark:text-slate-400">Open Now</div>
+          <div className="font-mono-tabular mt-1 text-2xl font-semibold text-emerald-700 dark:text-emerald-400">
             {stats.liveQuizzes ?? 0}
           </div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Users className="h-4 w-4 text-violet-500" />
-            <span>Total Participants</span>
-          </div>
-          <div className="font-mono-tabular mt-1 text-2xl font-extrabold">{stats.totalParticipants ?? 0}</div>
+        <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="text-xs text-slate-500 dark:text-slate-400">Registered Candidates</div>
+          <div className="font-mono-tabular mt-1 text-2xl font-semibold">{stats.totalParticipants ?? 0}</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <CheckCircle2 className="h-4 w-4 text-amber-500" />
-            <span>Completed Runs</span>
-          </div>
-          <div className="font-mono-tabular mt-1 text-2xl font-extrabold">{stats.completedCount ?? 0}</div>
+        <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="text-xs text-slate-500 dark:text-slate-400">Completed Submissions</div>
+          <div className="font-mono-tabular mt-1 text-2xl font-semibold">{stats.completedCount ?? 0}</div>
         </div>
       </div>
 
       {/* Main Split */}
       <div className="grid gap-6 lg:grid-cols-12">
         <aside className="space-y-2.5 lg:col-span-4">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Exams ({quizzes.length})
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Examinations ({quizzes.length})
           </h2>
           {quizzes.map((q) => {
             const active = q.id === selectedQuizId;
@@ -617,27 +602,27 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                   setSelectedQuizId(q.id);
                   loadQuizDetail(q.id);
                 }}
-                className={`w-full rounded-2xl border p-4 text-left transition ${
+                className={`w-full rounded-lg border p-4 text-left transition-colors ${
                   active
-                    ? 'border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/30 dark:bg-indigo-500/15'
-                    : 'border-slate-200 bg-white hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
+                    ? 'border-[#1e3a5f] bg-[#1e3a5f]/5 dark:border-blue-400 dark:bg-slate-900'
+                    : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-tabular text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-mono-tabular text-xs font-semibold text-[#1e3a5f] dark:text-blue-400">
                     {q.code}
                   </span>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <span className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     {q.windowStatus}
                   </span>
                 </div>
-                <div className="mt-1 font-bold text-slate-900 dark:text-white">{q.title}</div>
-                <div className="mt-2 flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                  <span>{q.questionCount} Qs</span>
+                <div className="mt-1 font-semibold text-slate-900 dark:text-slate-100">{q.title}</div>
+                <div className="mt-1.5 flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+                  <span>{q.questionCount} questions</span>
                   <span>&bull;</span>
                   <span>{isStopwatch ? 'No Time Limit' : formatSecondsHuman(q.timeLimitSeconds)}</span>
                   <span>&bull;</span>
-                  <span>{q.finishedCount} finished</span>
+                  <span>{q.finishedCount} submitted</span>
                 </div>
               </button>
             );
@@ -646,33 +631,31 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
 
         <section className="lg:col-span-8">
           {!quizDetail ? (
-            <div className="rounded-3xl border border-dashed border-slate-300 p-12 text-center dark:border-slate-800">
-              <p className="text-sm text-slate-500">Create or select an exam to manage it.</p>
+            <div className="rounded-lg border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+              Select an examination to manage.
             </div>
           ) : (
-            <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-                <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-950">
+            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="flex items-center gap-1">
                   {[
-                    { id: 'questions', label: `Questions (${quizDetail.questions.length})`, icon: Layers },
-                    { id: 'participants', label: `Results (${quizDetail.participants.length})`, icon: Users },
-                    { id: 'settings', label: 'Settings & Timer', icon: Settings },
+                    { id: 'questions', label: `Questions (${quizDetail.questions.length})` },
+                    { id: 'participants', label: `Candidate Results (${quizDetail.participants.length})` },
+                    { id: 'settings', label: 'Settings & Timing' },
                   ].map((tab) => {
-                    const Icon = tab.icon;
                     const isActive = activeTab === tab.id;
                     return (
                       <button
                         key={tab.id}
                         type="button"
                         onClick={() => setActiveTab(tab.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition sm:text-sm ${
+                        className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
                           isActive
-                            ? 'bg-white text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-400'
-                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                            ? 'bg-white text-[#1e3a5f] shadow-xs dark:bg-slate-800 dark:text-slate-100'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                         }`}
                       >
-                        <Icon className="h-4 w-4" />
-                        <span>{tab.label}</span>
+                        {tab.label}
                       </button>
                     );
                   })}
@@ -681,19 +664,18 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 <button
                   type="button"
                   onClick={() => onOpenLeaderboard(quizDetail.quiz.id)}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400"
+                  className="text-xs font-medium text-[#1e3a5f] hover:underline dark:text-blue-400"
                 >
-                  <Trophy className="h-4 w-4 text-amber-500" />
-                  <span>Open Live Leaderboard</span>
+                  View Standings &rarr;
                 </button>
               </div>
 
               {/* TAB 1: QUESTIONS */}
               {activeTab === 'questions' && (
                 <div className="space-y-4 p-6">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h3 className="font-bold text-slate-900 dark:text-white">Question Bank</h3>
+                      <h3 className="font-semibold text-slate-900 dark:text-slate-100">Question Bank</h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         Supports 2-option (0/1) and 4-option (A–D) questions &bull; +{quizDetail.quiz.marksPerCorrect} marks each.
                       </p>
@@ -701,7 +683,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                     <button
                       type="button"
                       onClick={openAddQuestion}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-500 sm:text-sm"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#1e3a5f] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#162d4a] sm:text-sm"
                     >
                       <Plus className="h-4 w-4" />
                       <span>Add Question</span>
@@ -709,7 +691,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                   </div>
 
                   {quizDetail.questions.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-800">
+                    <div className="rounded-md border border-slate-200 p-8 text-center text-sm text-slate-500 dark:border-slate-800">
                       No questions added yet.
                     </div>
                   ) : (
@@ -719,19 +701,19 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                         return (
                           <div
                             key={q.id}
-                            className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/50"
+                            className="rounded-md border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/40"
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex-1">
-                                <div className="font-mono-tabular text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                                  Q{idx + 1}
+                                <div className="font-mono-tabular text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                  Question {idx + 1}
                                 </div>
                                 {q.circuitSpec && (
                                   <div className="my-2">
                                     <CircuitDiagram spec={q.circuitSpec} answerReveal={q[`option${q.correctOption}`]} />
                                   </div>
                                 )}
-                                <p className="mt-1 whitespace-pre-line font-semibold text-slate-900 dark:text-white">
+                                <p className="mt-1 whitespace-pre-line text-sm font-medium text-slate-900 dark:text-slate-100">
                                   {q.questionText}
                                 </p>
                               </div>
@@ -739,14 +721,16 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                 <button
                                   type="button"
                                   onClick={() => openEditQuestion(q)}
-                                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                                  className="rounded p-1.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                                  title="Edit question"
                                 >
                                   <Edit3 className="h-4 w-4" />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteQuestion(q.id)}
-                                  className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                                  className="rounded p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
+                                  title="Delete question"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
@@ -760,9 +744,9 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                 return (
                                   <div
                                     key={opt}
-                                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${
+                                    className={`flex items-center gap-2 rounded border px-3 py-1.5 ${
                                       isCorrect
-                                        ? 'border-emerald-500/40 bg-emerald-500/10 font-bold text-emerald-700 dark:text-emerald-300'
+                                        ? 'border-emerald-300 bg-emerald-50 font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                                         : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
                                     }`}
                                   >
@@ -781,7 +765,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 </div>
               )}
 
-              {/* TAB 2: PARTICIPANTS & RESULTS */}
+              {/* TAB 2: CANDIDATE RESULTS */}
               {activeTab === 'participants' && (() => {
                 const filteredParticipants = quizDetail.participants.filter((p) => {
                   if (participantFilter !== 'all' && p.status !== participantFilter) return false;
@@ -797,24 +781,23 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                   <div className="space-y-4 p-6">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <h3 className="font-bold text-slate-900 dark:text-white">
-                          Participant Time & Detailed Results ({filteredParticipants.length})
+                        <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+                          Candidate Timing &amp; Detailed Results ({filteredParticipants.length})
                         </h3>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Click &ldquo;Details&rdquo; on any participant to inspect exact start/finish timestamps and time per question.
+                          Select &ldquo;Details&rdquo; to inspect exact timestamps and per-question completion time.
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={handleExportCsv}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       >
                         <Download className="h-4 w-4" />
-                        <span>Export Detailed CSV</span>
+                        <span>Export CSV</span>
                       </button>
                     </div>
 
-                    {/* Search & Status Filters */}
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap gap-1.5">
                         {[
@@ -827,10 +810,10 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                             key={f.id}
                             type="button"
                             onClick={() => setParticipantFilter(f.id)}
-                            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                            className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                               participantFilter === f.id
-                                ? 'bg-indigo-600 text-white'
-                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                                ? 'bg-[#1e3a5f] text-white'
+                                : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                             }`}
                           >
                             {f.label}
@@ -844,31 +827,31 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                           type="text"
                           value={participantSearch}
                           onChange={(e) => setParticipantSearch(e.target.value)}
-                          placeholder="Search name, ID, team, contact..."
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-950"
+                          placeholder="Search name, ID, dept, contact..."
+                          className="w-full rounded-md border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-950"
                         />
                       </div>
                     </div>
 
                     {filteredParticipants.length === 0 ? (
-                      <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-800">
-                        No matching participants found.
+                      <div className="rounded-md border border-slate-200 p-8 text-center text-sm text-slate-500 dark:border-slate-800">
+                        No matching candidate records found.
                       </div>
                     ) : (
-                      <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                      <div className="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-800">
                         <table className="w-full text-left text-xs sm:text-sm">
-                          <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950">
+                          <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
                             <tr>
                               <th className="px-4 py-3">Rank</th>
-                              <th className="px-4 py-3">Participant Details</th>
-                              <th className="px-4 py-3">Status / Progress</th>
-                              <th className="px-4 py-3">Accuracy & Score</th>
-                              <th className="px-4 py-3">Time & Pace</th>
-                              <th className="px-4 py-3">Start / Finish</th>
+                              <th className="px-4 py-3">Candidate</th>
+                              <th className="px-4 py-3">Status</th>
+                              <th className="px-4 py-3">Accuracy / Score</th>
+                              <th className="px-4 py-3">Time &amp; Pace</th>
+                              <th className="px-4 py-3">Timestamps</th>
                               <th className="px-4 py-3 text-right">Actions</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                             {filteredParticipants.map((p) => {
                               const liveTimeMs =
                                 p.status === 'in_progress' && p.startedAtMs
@@ -877,18 +860,11 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
 
                               return (
                                 <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                                  <td className="font-mono-tabular px-4 py-3 font-bold">
-                                    {p.rank ? (
-                                      <span className="inline-flex items-center gap-1">
-                                        #{p.rank}
-                                        {p.isWinner && <Crown className="h-3.5 w-3.5 text-amber-500" />}
-                                      </span>
-                                    ) : (
-                                      '—'
-                                    )}
+                                  <td className="font-mono-tabular px-4 py-3 font-semibold">
+                                    {p.rank ? `#${p.rank}${p.isWinner ? ' (1st)' : ''}` : '—'}
                                   </td>
                                   <td className="px-4 py-3">
-                                    <div className="font-bold text-slate-900 dark:text-white">{p.name}</div>
+                                    <div className="font-medium text-slate-900 dark:text-slate-100">{p.name}</div>
                                     <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-slate-500 dark:text-slate-400">
                                       {p.identifier && <span>ID: {p.identifier}</span>}
                                       {p.department && <span>&bull; {p.department}</span>}
@@ -896,23 +872,13 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                     </div>
                                   </td>
                                   <td className="px-4 py-3">
-                                    <span
-                                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                        p.status === 'submitted'
-                                          ? 'bg-emerald-500/10 text-emerald-500'
-                                          : p.status === 'timed_out'
-                                            ? 'bg-amber-500/10 text-amber-500'
-                                            : p.status === 'in_progress'
-                                              ? 'bg-indigo-500/10 text-indigo-400'
-                                              : 'bg-slate-500/10 text-slate-400'
-                                      }`}
-                                    >
+                                    <span className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                       {p.status}
                                     </span>
-                                    <div className="font-mono-tabular mt-1 text-[11px] text-slate-400">
+                                    <div className="font-mono-tabular mt-1 text-[11px] text-slate-500">
                                       {p.answeredCount}/{p.totalQuestions} answered
                                       {p.tabSwitchCount > 0 && (
-                                        <span className="ml-1.5 font-bold text-amber-500">
+                                        <span className="ml-1.5 font-semibold text-amber-700 dark:text-amber-400">
                                           ({p.tabSwitchCount} tab switch)
                                         </span>
                                       )}
@@ -921,10 +887,10 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                   <td className="font-mono-tabular px-4 py-3">
                                     {p.status === 'submitted' || p.status === 'timed_out' ? (
                                       <div>
-                                        <div className="font-bold text-emerald-600 dark:text-emerald-400">
+                                        <div className="font-semibold text-emerald-700 dark:text-emerald-400">
                                           {p.correctCount}/{p.totalQuestions} ({p.accuracyPct}%)
                                         </div>
-                                        <div className="text-[11px] text-slate-400">
+                                        <div className="text-[11px] text-slate-500">
                                           {p.totalScore} pts &bull; {p.bestStreak} streak
                                         </div>
                                       </div>
@@ -933,11 +899,11 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                     )}
                                   </td>
                                   <td className="font-mono-tabular px-4 py-3">
-                                    <div className="font-bold">
+                                    <div className="font-semibold">
                                       {liveTimeMs != null ? formatDurationPrecise(liveTimeMs) : '—'}
                                     </div>
                                     {p.avgTimePerQuestionMs != null && (
-                                      <div className="text-[11px] text-slate-400">
+                                      <div className="text-[11px] text-slate-500">
                                         {formatDurationPrecise(p.avgTimePerQuestionMs)} / Q
                                       </div>
                                     )}
@@ -951,8 +917,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                       <button
                                         type="button"
                                         onClick={() => handleInspectParticipant(p.id)}
-                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 dark:border-slate-700 dark:text-indigo-400 dark:hover:bg-slate-800"
-                                        title="View full timing & answer breakdown"
+                                        className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-[#1e3a5f] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-400"
                                       >
                                         <Eye className="h-3.5 w-3.5" />
                                         <span>Details</span>
@@ -960,8 +925,8 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                       <button
                                         type="button"
                                         onClick={() => handleDeleteParticipant(p.id)}
-                                        className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
-                                        title="Delete entry"
+                                        className="rounded p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
+                                        title="Delete record"
                                       >
                                         <Trash2 className="h-4 w-4" />
                                       </button>
@@ -978,68 +943,68 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 );
               })()}
 
-              {/* TAB 3: SETTINGS & TIMER */}
+              {/* TAB 3: SETTINGS & TIMING */}
               {activeTab === 'settings' && settingsForm && (
                 <form onSubmit={handleSaveSettings} className="space-y-4 p-6">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Exam Title</label>
+                      <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Exam Title</label>
                       <input
                         type="text"
                         required
                         value={settingsForm.title}
                         onChange={(e) => setSettingsForm({ ...settingsForm, title: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Join Code</label>
+                      <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Exam Code</label>
                       <input
                         type="text"
                         required
                         value={settingsForm.code}
                         onChange={(e) => setSettingsForm({ ...settingsForm, code: e.target.value.toUpperCase() })}
-                        className="font-mono-tabular w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm uppercase dark:border-slate-700 dark:bg-slate-950"
+                        className="font-mono-tabular w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm uppercase dark:border-slate-700 dark:bg-slate-950"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Description</label>
+                    <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Description</label>
                     <textarea
                       rows={2}
                       value={settingsForm.description}
                       onChange={(e) => setSettingsForm({ ...settingsForm, description: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Instructions</label>
+                    <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Instructions</label>
                     <textarea
                       rows={3}
                       value={settingsForm.instructions}
                       onChange={(e) => setSettingsForm({ ...settingsForm, instructions: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                     />
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Timer Mode</label>
+                      <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Timer Mode</label>
                       <select
                         value={settingsForm.timerMode}
                         onChange={(e) => setSettingsForm({ ...settingsForm, timerMode: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                       >
-                        <option value="stopwatch">No Time Limit (Stopwatch — Least Time Wins)</option>
+                        <option value="stopwatch">No Time Limit (Least Time Wins)</option>
                         <option value="countdown">Fixed Countdown Limit</option>
                       </select>
                     </div>
                     {settingsForm.timerMode === 'countdown' && (
                       <div>
-                        <label className="mb-1 block text-xs font-bold uppercase text-slate-500">
-                          Time Limit (sec)
+                        <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">
+                          Time Limit (seconds)
                         </label>
                         <input
                           type="number"
@@ -1047,7 +1012,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                           max={14400}
                           value={settingsForm.timeLimitSeconds}
                           onChange={(e) => setSettingsForm({ ...settingsForm, timeLimitSeconds: e.target.value })}
-                          className="font-mono-tabular w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                          className="font-mono-tabular w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                         />
                       </div>
                     )}
@@ -1055,33 +1020,33 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
 
                   <div className="grid gap-4 sm:grid-cols-3">
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Marks / Correct</label>
+                      <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Marks / Correct</label>
                       <input
                         type="number"
                         step="0.5"
                         min={0.5}
                         value={settingsForm.marksPerCorrect}
                         onChange={(e) => setSettingsForm({ ...settingsForm, marksPerCorrect: e.target.value })}
-                        className="font-mono-tabular w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                        className="font-mono-tabular w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Display Mode</label>
+                      <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Layout Mode</label>
                       <select
                         value={settingsForm.displayMode}
                         onChange={(e) => setSettingsForm({ ...settingsForm, displayMode: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                       >
-                        <option value="single">One-by-One</option>
-                        <option value="all">All Together</option>
+                        <option value="single">Single Question</option>
+                        <option value="all">All Questions</option>
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Status</label>
+                      <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Status</label>
                       <select
                         value={settingsForm.status}
                         onChange={(e) => setSettingsForm({ ...settingsForm, status: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                       >
                         <option value="published">Published</option>
                         <option value="draft">Draft</option>
@@ -1092,25 +1057,25 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase text-slate-500">
-                        Competition Start Time
+                      <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">
+                        Start Window
                       </label>
                       <input
                         type="datetime-local"
                         value={settingsForm.startsAt}
                         onChange={(e) => setSettingsForm({ ...settingsForm, startsAt: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase text-slate-500">
-                        Competition End Time
+                      <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">
+                        End Window
                       </label>
                       <input
                         type="datetime-local"
                         value={settingsForm.endsAt}
                         onChange={(e) => setSettingsForm({ ...settingsForm, endsAt: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                       />
                     </div>
                   </div>
@@ -1119,15 +1084,15 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                     <button
                       type="button"
                       onClick={handleDeleteQuiz}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 px-4 py-2 text-sm font-semibold text-rose-500 hover:bg-rose-500/10"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-red-200 px-3.5 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/40"
                     >
                       <Trash2 className="h-4 w-4" />
-                      <span>Delete Exam</span>
+                      <span>Delete Examination</span>
                     </button>
 
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-500"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#1e3a5f] px-5 py-2 text-sm font-medium text-white hover:bg-[#162d4a]"
                     >
                       <Save className="h-4 w-4" />
                       <span>Save Changes</span>
@@ -1140,13 +1105,13 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
         </section>
       </div>
 
-      {/* CREATE QUIZ MODAL */}
+      {/* CREATE EXAM MODAL */}
       {showCreateQuiz && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xl font-extrabold">Create New Exam</h2>
-              <button type="button" onClick={() => setShowCreateQuiz(false)} className="rounded-lg p-1 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 shadow-lg dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+              <h2 className="text-lg font-semibold">Create New Examination</h2>
+              <button type="button" onClick={() => setShowCreateQuiz(false)} className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -1154,45 +1119,45 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
             <form onSubmit={handleCreateQuiz} className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Title *</label>
+                  <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Title *</label>
                   <input
                     type="text"
                     required
                     value={newQuiz.title}
                     onChange={(e) => setNewQuiz({ ...newQuiz, title: e.target.value })}
-                    placeholder="e.g. Logic Finals"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    placeholder="e.g. Digital Logic Final"
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Join Code</label>
+                  <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Exam Code</label>
                   <input
                     type="text"
                     value={newQuiz.code}
                     onChange={(e) => setNewQuiz({ ...newQuiz, code: e.target.value.toUpperCase() })}
                     placeholder="Auto-generated if blank"
-                    className="font-mono-tabular w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm uppercase dark:border-slate-700 dark:bg-slate-950"
+                    className="font-mono-tabular w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm uppercase dark:border-slate-700 dark:bg-slate-950"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Description</label>
+                <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Description</label>
                 <textarea
                   rows={2}
                   value={newQuiz.description}
                   onChange={(e) => setNewQuiz({ ...newQuiz, description: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                 />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Timer Mode</label>
+                  <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Timer Mode</label>
                   <select
                     value={newQuiz.timerMode}
                     onChange={(e) => setNewQuiz({ ...newQuiz, timerMode: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                   >
                     <option value="stopwatch">No Time Limit (Least Time Wins)</option>
                     <option value="countdown">Fixed Countdown Limit</option>
@@ -1200,13 +1165,13 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 </div>
                 {newQuiz.timerMode === 'countdown' && (
                   <div>
-                    <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Time Limit (sec)</label>
+                    <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Time Limit (sec)</label>
                     <input
                       type="number"
                       min={15}
                       value={newQuiz.timeLimitSeconds || 180}
                       onChange={(e) => setNewQuiz({ ...newQuiz, timeLimitSeconds: e.target.value })}
-                      className="font-mono-tabular w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                      className="font-mono-tabular w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                     />
                   </div>
                 )}
@@ -1214,24 +1179,24 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Marks / Correct</label>
+                  <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Marks / Correct</label>
                   <input
                     type="number"
                     min={1}
                     value={newQuiz.marksPerCorrect}
                     onChange={(e) => setNewQuiz({ ...newQuiz, marksPerCorrect: e.target.value })}
-                    className="font-mono-tabular w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="font-mono-tabular w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Layout</label>
+                  <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Layout</label>
                   <select
                     value={newQuiz.displayMode}
                     onChange={(e) => setNewQuiz({ ...newQuiz, displayMode: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                   >
-                    <option value="single">One-by-One</option>
-                    <option value="all">All Together</option>
+                    <option value="single">Single Question</option>
+                    <option value="all">All Questions</option>
                   </select>
                 </div>
               </div>
@@ -1240,15 +1205,15 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 <button
                   type="button"
                   onClick={() => setShowCreateQuiz(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-700"
+                  className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white hover:bg-indigo-500"
+                  className="rounded-md bg-[#1e3a5f] px-5 py-2 text-sm font-medium text-white hover:bg-[#162d4a]"
                 >
-                  Create Exam
+                  Create Examination
                 </button>
               </div>
             </form>
@@ -1258,14 +1223,14 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
 
       {/* ADD/EDIT QUESTION MODAL */}
       {showQuestionModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xl font-extrabold">{editingQuestionId ? 'Edit Question' : 'Add Question'}</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 shadow-lg dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+              <h2 className="text-lg font-semibold">{editingQuestionId ? 'Edit Question' : 'Add Question'}</h2>
               <button
                 type="button"
                 onClick={() => setShowQuestionModal(false)}
-                className="rounded-lg p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1276,10 +1241,10 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 <button
                   type="button"
                   onClick={() => setQuestionForm({ ...questionForm, questionType: '4opt' })}
-                  className={`flex-1 rounded-xl border py-2 text-xs font-bold ${
+                  className={`flex-1 rounded-md border py-2 text-xs font-medium ${
                     questionForm.questionType === '4opt'
-                      ? 'border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
-                      : 'border-slate-200 dark:border-slate-700'
+                      ? 'border-[#1e3a5f] bg-[#1e3a5f]/10 text-[#1e3a5f] dark:border-blue-400 dark:text-blue-300'
+                      : 'border-slate-300 dark:border-slate-700'
                   }`}
                 >
                   4-Option MCQ (A–D)
@@ -1295,10 +1260,10 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                       correctOption: ['A', 'B'].includes(questionForm.correctOption) ? questionForm.correctOption : 'A',
                     })
                   }
-                  className={`flex-1 rounded-xl border py-2 text-xs font-bold ${
+                  className={`flex-1 rounded-md border py-2 text-xs font-medium ${
                     questionForm.questionType === '2opt'
-                      ? 'border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
-                      : 'border-slate-200 dark:border-slate-700'
+                      ? 'border-[#1e3a5f] bg-[#1e3a5f]/10 text-[#1e3a5f] dark:border-blue-400 dark:text-blue-300'
+                      : 'border-slate-300 dark:border-slate-700'
                   }`}
                 >
                   2-Option Binary (0 / 1)
@@ -1306,44 +1271,44 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Question Prompt *</label>
+                <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Question Text *</label>
                 <textarea
                   required
                   rows={3}
                   value={questionForm.questionText}
                   onChange={(e) => setQuestionForm({ ...questionForm, questionText: e.target.value })}
                   placeholder="Enter the question..."
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                 />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 {(questionForm.questionType === '2opt' ? ['A', 'B'] : ['A', 'B', 'C', 'D']).map((opt) => (
                   <div key={opt}>
-                    <label className="mb-1 block text-xs font-bold uppercase text-slate-500">Option {opt} *</label>
+                    <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">Option {opt} *</label>
                     <input
                       type="text"
                       required
                       value={questionForm[`option${opt}`]}
                       onChange={(e) => setQuestionForm({ ...questionForm, [`option${opt}`]: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                     />
                   </div>
                 ))}
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold uppercase text-slate-500">Correct Option *</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase text-slate-500">Correct Answer *</label>
                 <div className={`grid gap-2 ${questionForm.questionType === '2opt' ? 'grid-cols-2' : 'grid-cols-4'}`}>
                   {(questionForm.questionType === '2opt' ? ['A', 'B'] : ['A', 'B', 'C', 'D']).map((opt) => (
                     <button
                       key={opt}
                       type="button"
                       onClick={() => setQuestionForm({ ...questionForm, correctOption: opt })}
-                      className={`font-mono-tabular rounded-xl border py-2 text-sm font-bold transition ${
+                      className={`font-mono-tabular rounded-md border py-2 text-sm font-medium transition-colors ${
                         questionForm.correctOption === opt
-                          ? 'border-emerald-500 bg-emerald-500 text-white'
-                          : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
+                          ? 'border-emerald-700 bg-emerald-700 text-white'
+                          : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'
                       }`}
                     >
                       {questionForm.questionType === '2opt' ? `${opt} (${questionForm[`option${opt}`] || opt})` : `Option ${opt}`}
@@ -1353,7 +1318,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase text-slate-500">
+                <label className="mb-1 block text-xs font-semibold uppercase text-slate-500">
                   Explanation (shown after submission)
                 </label>
                 <input
@@ -1361,7 +1326,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                   value={questionForm.explanation}
                   onChange={(e) => setQuestionForm({ ...questionForm, explanation: e.target.value })}
                   placeholder="Optional explanation..."
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                 />
               </div>
 
@@ -1369,13 +1334,13 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 <button
                   type="button"
                   onClick={() => setShowQuestionModal(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-700"
+                  className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white hover:bg-indigo-500"
+                  className="rounded-md bg-[#1e3a5f] px-5 py-2 text-sm font-medium text-white hover:bg-[#162d4a]"
                 >
                   {editingQuestionId ? 'Update Question' : 'Add Question'}
                 </button>
@@ -1385,16 +1350,16 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
         </div>
       )}
 
-      {/* PARTICIPANT DETAIL MODAL */}
+      {/* CANDIDATE DETAIL MODAL */}
       {(loadingParticipantDetail || selectedParticipantDetail) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 shadow-lg dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-4 flex items-start justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                  Participant Timing & Answer Report
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Candidate Timing &amp; Response Report
                 </span>
-                <h2 className="mt-1 text-xl font-extrabold">
+                <h2 className="mt-1 text-xl font-semibold text-slate-900 dark:text-slate-100">
                   {selectedParticipantDetail ? selectedParticipantDetail.participant.name : 'Loading...'}
                 </h2>
                 {selectedParticipantDetail && (
@@ -1405,7 +1370,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                       selectedParticipantDetail.participant.contact,
                     ]
                       .filter(Boolean)
-                      .join(' • ') || 'No optional contact details provided'}
+                      .join(' • ') || 'No optional details provided'}
                   </p>
                 )}
               </div>
@@ -1415,61 +1380,55 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                   setSelectedParticipantDetail(null);
                   setLoadingParticipantDetail(false);
                 }}
-                className="rounded-lg p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {loadingParticipantDetail || !selectedParticipantDetail ? (
-              <div className="h-48 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />
+              <div className="p-8 text-center text-sm text-slate-500">Loading candidate report...</div>
             ) : (
               <div className="space-y-5">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
-                    <div className="text-[11px] text-slate-500">Rank & Status</div>
-                    <div className="font-mono-tabular mt-1 text-base font-bold">
+                  <div className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                    <div className="text-[11px] text-slate-500">Rank &amp; Status</div>
+                    <div className="font-mono-tabular mt-1 text-base font-semibold">
                       {selectedParticipantDetail.participant.rank
-                        ? `#${selectedParticipantDetail.participant.rank}${selectedParticipantDetail.participant.isWinner ? ' (WINNER)' : ''}`
+                        ? `#${selectedParticipantDetail.participant.rank}${selectedParticipantDetail.participant.isWinner ? ' (1st)' : ''}`
                         : selectedParticipantDetail.participant.status}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                  <div className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                     <div className="text-[11px] text-slate-500">Total Time</div>
-                    <div className="font-mono-tabular mt-1 text-base font-bold text-indigo-600 dark:text-indigo-400">
+                    <div className="font-mono-tabular mt-1 text-base font-semibold">
                       {selectedParticipantDetail.participant.timeTakenMs != null
                         ? formatDurationPrecise(selectedParticipantDetail.participant.timeTakenMs)
                         : 'In Progress'}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                  <div className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
                     <div className="text-[11px] text-slate-500">Correct / Wrong</div>
-                    <div className="font-mono-tabular mt-1 text-base font-bold text-emerald-600 dark:text-emerald-400">
+                    <div className="font-mono-tabular mt-1 text-base font-semibold">
                       {selectedParticipantDetail.participant.correctCount} / {selectedParticipantDetail.participant.wrongCount}
                     </div>
                   </div>
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
-                    <div className="text-[11px] text-slate-500">Streak / Tabs</div>
-                    <div className="font-mono-tabular mt-1 text-base font-bold">
-                      <span className="inline-flex items-center gap-1">
-                        <Flame className="h-4 w-4 text-amber-500" />
-                        {selectedParticipantDetail.participant.bestStreak}
-                      </span>
-                      <span className="ml-2 text-xs text-slate-400">
-                        ({selectedParticipantDetail.participant.tabSwitchCount} tabs)
-                      </span>
+                  <div className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+                    <div className="text-[11px] text-slate-500">Streak / Tab Switches</div>
+                    <div className="font-mono-tabular mt-1 text-base font-semibold">
+                      {selectedParticipantDetail.participant.bestStreak} / {selectedParticipantDetail.participant.tabSwitchCount}
                     </div>
                   </div>
                 </div>
 
-                <div className="grid gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-950/60 sm:grid-cols-3">
+                <div className="grid gap-2 rounded-md border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-950/60 sm:grid-cols-3">
                   <div>
                     <span className="text-slate-500">Registered:</span>{' '}
-                    <span className="font-semibold">{formatDateTime(selectedParticipantDetail.participant.registeredAt)}</span>
+                    <span className="font-medium">{formatDateTime(selectedParticipantDetail.participant.registeredAt)}</span>
                   </div>
                   <div>
                     <span className="text-slate-500">Started:</span>{' '}
-                    <span className="font-semibold">
+                    <span className="font-medium">
                       {selectedParticipantDetail.participant.startedAtMs
                         ? formatDateTime(new Date(selectedParticipantDetail.participant.startedAtMs).toISOString())
                         : '—'}
@@ -1477,7 +1436,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                   </div>
                   <div>
                     <span className="text-slate-500">Submitted:</span>{' '}
-                    <span className="font-semibold">
+                    <span className="font-medium">
                       {selectedParticipantDetail.participant.submittedAtMs
                         ? formatDateTime(new Date(selectedParticipantDetail.participant.submittedAtMs).toISOString())
                         : '—'}
@@ -1485,9 +1444,9 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                   </div>
                 </div>
 
-                <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                <div className="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-800">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-200 bg-slate-50 font-bold uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-950">
+                    <thead className="border-b border-slate-200 bg-slate-50 font-semibold uppercase text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
                       <tr>
                         <th className="px-3.5 py-2.5">#</th>
                         <th className="px-3.5 py-2.5">Chosen</th>
@@ -1497,35 +1456,35 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                         <th className="px-3.5 py-2.5">Time Spent</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                       {selectedParticipantDetail.questionDetails.map((qd) => (
                         <tr key={qd.questionId}>
-                          <td className="font-mono-tabular px-3.5 py-2 font-bold">Q{qd.index}</td>
-                          <td className="font-mono-tabular px-3.5 py-2 font-bold">
+                          <td className="font-mono-tabular px-3.5 py-2 font-semibold">Q{qd.index}</td>
+                          <td className="font-mono-tabular px-3.5 py-2 font-semibold">
                             {qd.selectedLabel ?? '—'}
                           </td>
-                          <td className="font-mono-tabular px-3.5 py-2 font-bold text-emerald-600 dark:text-emerald-400">
+                          <td className="font-mono-tabular px-3.5 py-2 font-semibold text-emerald-700 dark:text-emerald-400">
                             {qd.correctLabel}
                           </td>
                           <td className="px-3.5 py-2">
                             {qd.selectedOption == null ? (
                               <span className="text-slate-400">Skipped</span>
                             ) : qd.isCorrect ? (
-                              <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                              <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                                 Correct
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 font-semibold text-rose-500">
+                              <span className="inline-flex items-center gap-1 font-medium text-red-600 dark:text-red-400">
                                 <XCircle className="h-3.5 w-3.5" />
-                                Wrong
+                                Incorrect
                               </span>
                             )}
                           </td>
                           <td className="font-mono-tabular px-3.5 py-2 text-slate-500">
                             {qd.elapsedFromStartMs != null ? `+${formatDurationPrecise(qd.elapsedFromStartMs)}` : '—'}
                           </td>
-                          <td className="font-mono-tabular px-3.5 py-2 font-semibold">
+                          <td className="font-mono-tabular px-3.5 py-2 font-medium">
                             {qd.deltaMs != null ? formatDurationPrecise(qd.deltaMs) : '—'}
                           </td>
                         </tr>

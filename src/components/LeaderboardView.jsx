@@ -1,19 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Award,
-  CheckCircle2,
-  Clock,
-  Crown,
-  Flame,
-  Maximize2,
-  Minimize2,
-  Radio,
-  Search,
-  Sparkles,
-  Trophy,
-  Users,
-  ArrowRight,
-} from 'lucide-react';
+import { ArrowRight, Maximize2, Minimize2, Search } from 'lucide-react';
 import { apiRequest, apiUrl } from '../utils/api';
 import { formatDurationPrecise } from '../utils/format';
 
@@ -85,61 +71,51 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
     <div
       className={
         stageMode
-          ? 'fixed inset-0 z-50 overflow-y-auto bg-slate-950 p-6 text-white sm:p-10'
-          : 'mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6'
+          ? 'fixed inset-0 z-50 overflow-y-auto bg-white p-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100 sm:p-10'
+          : 'mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6'
       }
     >
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      {/* Page Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className={`text-2xl font-extrabold sm:text-3xl ${stageMode ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
-              Live Competition Leaderboard
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              Examination Standings &amp; Results
             </h1>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                sseConnected
-                  ? 'bg-emerald-500/15 text-emerald-500'
-                  : 'bg-slate-500/15 text-slate-400'
-              }`}
-            >
-              <Radio className={`h-3.5 w-3.5 ${sseConnected ? 'animate-pulse' : ''}`} />
-              {sseConnected ? 'LIVE STREAM' : 'SYNCING'}
+            <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              <span className={`h-1.5 w-1.5 rounded-full ${sseConnected ? 'bg-emerald-600' : 'bg-slate-400'}`} />
+              {sseConnected ? 'Auto-updating' : 'Syncing'}
             </span>
           </div>
-          <p className={`mt-1 text-sm ${stageMode ? 'text-slate-400' : 'text-slate-500 dark:text-slate-400'}`}>
-            Ranked by highest correct answers first, then fastest server-recorded completion time.
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Ranked by highest correct answers first, then lowest server-recorded completion time.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {currentQuiz && !stageMode && currentQuiz.windowStatus === 'live' && (
             <button
               type="button"
               onClick={() => onJoinQuiz(currentQuiz.id)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-indigo-500"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#1e3a5f] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#162d4a]"
             >
-              <span>Join This Quiz</span>
+              <span>Enter Exam</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           )}
           <button
             type="button"
             onClick={() => setStageMode((s) => !s)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
-              stageMode
-                ? 'border-slate-700 bg-slate-800 text-white hover:bg-slate-700'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
-            }`}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             {stageMode ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            <span>{stageMode ? 'Exit Stage View' : 'Stage / Projector Mode'}</span>
+            <span>{stageMode ? 'Exit Fullscreen' : 'Fullscreen View'}</span>
           </button>
         </div>
       </div>
 
-      {/* Quiz Selector Pills */}
-      {!stageMode && quizzes.length > 0 && (
+      {/* Exam Filter Tabs (when multiple exams exist) */}
+      {!stageMode && quizzes.length > 1 && (
         <div className="flex flex-wrap gap-2">
           {quizzes.map((q) => {
             const active = q.id === activeQuizId;
@@ -148,13 +124,13 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
                 key={q.id}
                 type="button"
                 onClick={() => onSelectQuiz(q.id)}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
+                className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
                   active
-                    ? 'border-indigo-500 bg-indigo-600 text-white shadow-sm'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+                    ? 'border-[#1e3a5f] bg-[#1e3a5f] text-white'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                 }`}
               >
-                <span className="font-mono-tabular opacity-80">{q.code}</span>
+                <span className="font-mono-tabular">{q.code}</span>
                 <span>{q.title}</span>
               </button>
             );
@@ -163,125 +139,101 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
       )}
 
       {loading ? (
-        <div className="h-80 animate-pulse rounded-3xl border border-slate-200 bg-white/70 dark:border-slate-800 dark:bg-slate-900/70" />
+        <div className="rounded-lg border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+          Loading standings...
+        </div>
       ) : !board || !currentQuiz ? (
-        <div className="rounded-3xl border border-dashed border-slate-300 p-12 text-center dark:border-slate-800">
-          <Trophy className="mx-auto mb-3 h-10 w-10 text-slate-400" />
-          <p className="font-semibold text-slate-500">Select a quiz competition to view its leaderboard.</p>
+        <div className="rounded-lg border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+          Select an examination to view standings.
         </div>
       ) : (
         <>
-          {/* Live Stats Strip */}
+          {/* Summary Strip */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className={`rounded-2xl border p-4 ${stageMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                <span>Finished</span>
+            <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Submitted</div>
+              <div className="font-mono-tabular mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
+                {board.finishedCount}
               </div>
-              <div className="font-mono-tabular mt-1 text-2xl font-extrabold">{board.finishedCount}</div>
             </div>
-            <div className={`rounded-2xl border p-4 ${stageMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <Users className="h-3.5 w-3.5 text-indigo-500" />
-                <span>Currently Racing</span>
-              </div>
-              <div className="font-mono-tabular mt-1 text-2xl font-extrabold text-indigo-500">
+            <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">In Progress</div>
+              <div className="font-mono-tabular mt-1 text-2xl font-semibold text-[#1e3a5f] dark:text-blue-400">
                 {board.activeCount}
               </div>
             </div>
-            <div className={`rounded-2xl border p-4 ${stageMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                <span>Avg Accuracy</span>
+            <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Average Accuracy</div>
+              <div className="font-mono-tabular mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
+                {board.avgAccuracy}%
               </div>
-              <div className="font-mono-tabular mt-1 text-2xl font-extrabold">{board.avgAccuracy}%</div>
             </div>
-            <div className={`rounded-2xl border p-4 ${stageMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}`}>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <Clock className="h-3.5 w-3.5 text-cyan-500" />
-                <span>Avg Time</span>
-              </div>
-              <div className="font-mono-tabular mt-1 text-2xl font-extrabold">
+            <div className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Average Time</div>
+              <div className="font-mono-tabular mt-1 text-2xl font-semibold text-slate-900 dark:text-slate-100">
                 {board.finishedCount ? formatDurationPrecise(board.avgTimeMs) : '—'}
               </div>
             </div>
           </div>
 
-          {/* Olympic Top 3 Podium */}
+          {/* Top 3 Summary Cards */}
           {topThree.length > 0 && (
             <div className="grid gap-4 md:grid-cols-3">
               {topThree.map((entry) => {
-                const isFirst = entry.rank === 1;
-                const isSecond = entry.rank === 2;
-                const cardStyle = isFirst
-                  ? 'border-amber-400/60 bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-transparent ring-1 ring-amber-400/30 md:order-2 md:-translate-y-2'
-                  : isSecond
-                    ? 'border-slate-300 dark:border-slate-700 bg-gradient-to-br from-slate-400/10 to-transparent md:order-1'
-                    : 'border-orange-700/30 bg-gradient-to-br from-orange-700/10 to-transparent md:order-3';
+                const borderAccent =
+                  entry.rank === 1
+                    ? 'border-l-4 border-l-amber-500'
+                    : entry.rank === 2
+                      ? 'border-l-4 border-l-slate-400'
+                      : 'border-l-4 border-l-amber-700';
 
                 return (
                   <div
                     key={entry.id}
-                    className={`relative overflow-hidden rounded-3xl border p-6 shadow-sm transition-all ${
-                      stageMode ? 'bg-slate-900/90' : 'bg-white dark:bg-slate-900/90'
-                    } ${cardStyle}`}
+                    className={`rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 ${borderAccent}`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`flex h-11 w-11 items-center justify-center rounded-2xl font-extrabold ${
-                            isFirst
-                              ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/30'
-                              : isSecond
-                                ? 'bg-slate-300 text-slate-900 dark:bg-slate-700 dark:text-white'
-                                : 'bg-amber-700/80 text-white'
-                          }`}
-                        >
-                          {isFirst ? <Crown className="h-6 w-6" /> : `#${entry.rank}`}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-lg font-extrabold">{entry.name}</h3>
-                          </div>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {entry.identifier || 'Independent Competitor'}
-                          </p>
-                        </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Rank #{entry.rank}
+                        </span>
+                        <h3 className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-slate-100">
+                          {entry.name}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {entry.identifier || 'Candidate'}
+                        </p>
                       </div>
-
-                      {isFirst && (
-                        <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-950">
-                          Winner
+                      {entry.isWinner && (
+                        <span className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                          1st Place
                         </span>
                       )}
                     </div>
 
-                    <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl bg-slate-950/5 p-3 dark:bg-slate-950/60">
+                    <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
                       <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Correct</div>
-                        <div className="font-mono-tabular text-base font-extrabold text-emerald-600 dark:text-emerald-400">
+                        <div className="text-slate-500 dark:text-slate-400">Correct</div>
+                        <div className="font-mono-tabular mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
                           {entry.correctCount}/{entry.totalQuestions}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Score</div>
-                        <div className="font-mono-tabular text-base font-extrabold text-indigo-600 dark:text-indigo-400">
+                        <div className="text-slate-500 dark:text-slate-400">Score</div>
+                        <div className="font-mono-tabular mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
                           {entry.totalScore}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">Time</div>
-                        <div className="font-mono-tabular text-base font-extrabold">
+                        <div className="text-slate-500 dark:text-slate-400">Time</div>
+                        <div className="font-mono-tabular mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
                           {formatDurationPrecise(entry.timeTakenMs)}
                         </div>
                       </div>
                     </div>
 
                     {entry.tieBreakNote && (
-                      <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                        <Award className="h-3.5 w-3.5" />
-                        <span>{entry.tieBreakNote}</span>
-                      </div>
+                      <p className="mt-2.5 text-xs text-slate-500 dark:text-slate-400">{entry.tieBreakNote}</p>
                     )}
                   </div>
                 );
@@ -289,120 +241,92 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
             </div>
           )}
 
-          {/* Full Rankings Table */}
-          <div
-            className={`overflow-hidden rounded-3xl border shadow-sm ${
-              stageMode ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-              <h2 className="text-base font-bold sm:text-lg">Official Standings ({filteredRows.length})</h2>
+          {/* Full Standings Table */}
+          <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Complete Standings ({filteredRows.length})
+              </h2>
               <div className="relative w-full sm:w-64">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search participant..."
-                  className={`w-full rounded-xl border py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none ${
-                    stageMode
-                      ? 'border-slate-700 bg-slate-950 text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white'
-                  }`}
+                  placeholder="Search candidate..."
+                  className="w-full rounded-md border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#1e3a5f] focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 />
               </div>
             </div>
 
             {filteredRows.length === 0 ? (
-              <div className="p-12 text-center text-sm text-slate-500 dark:text-slate-400">
-                No completed submissions yet. Competitors will appear here in real time as they finish!
+              <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                No completed submissions yet. Standings update automatically as candidates submit.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
                     <tr>
-                      <th className="px-5 py-3.5">Rank</th>
-                      <th className="px-5 py-3.5">Participant</th>
-                      <th className="px-5 py-3.5">Correct Answers</th>
-                      <th className="px-5 py-3.5">Total Score</th>
-                      <th className="px-5 py-3.5">Time Taken</th>
-                      <th className="px-5 py-3.5">Tie-Break / Streak</th>
-                      <th className="px-5 py-3.5">Status</th>
+                      <th className="px-5 py-3">Rank</th>
+                      <th className="px-5 py-3">Candidate</th>
+                      <th className="px-5 py-3">Correct Answers</th>
+                      <th className="px-5 py-3">Score</th>
+                      <th className="px-5 py-3">Completion Time</th>
+                      <th className="px-5 py-3">Streak / Tie-Break</th>
+                      <th className="px-5 py-3">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {filteredRows.map((row) => (
                       <tr
                         key={row.id}
-                        className={`transition-colors ${
+                        className={
                           row.isWinner
-                            ? 'bg-amber-500/5 hover:bg-amber-500/10'
+                            ? 'bg-amber-50/40 dark:bg-amber-950/15'
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                        }`}
+                        }
                       >
-                        <td className="font-mono-tabular px-5 py-4 font-extrabold">
+                        <td className="font-mono-tabular px-5 py-3.5 font-semibold text-slate-900 dark:text-slate-100">
                           <div className="flex items-center gap-2">
-                            <span
-                              className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs ${
-                                row.rank === 1
-                                  ? 'bg-amber-500 text-slate-950'
-                                  : row.rank === 2
-                                    ? 'bg-slate-300 text-slate-900 dark:bg-slate-700 dark:text-white'
-                                    : row.rank === 3
-                                      ? 'bg-amber-700 text-white'
-                                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                              }`}
-                            >
-                              {row.rank}
-                            </span>
+                            <span>#{row.rank}</span>
                             {row.isWinner && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-600 dark:text-amber-400">
-                                <Crown className="h-3 w-3" />
+                              <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
                                 Winner
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="px-5 py-4">
-                          <div className="font-bold">{row.name}</div>
+                        <td className="px-5 py-3.5">
+                          <div className="font-medium text-slate-900 dark:text-slate-100">{row.name}</div>
                           {row.identifier && (
                             <div className="text-xs text-slate-500 dark:text-slate-400">{row.identifier}</div>
                           )}
                         </td>
-                        <td className="font-mono-tabular px-5 py-4">
-                          <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                            {row.correctCount}
-                          </span>
+                        <td className="font-mono-tabular px-5 py-3.5 text-slate-900 dark:text-slate-100">
+                          <span className="font-semibold">{row.correctCount}</span>
                           <span className="text-slate-400"> / {row.totalQuestions}</span>
-                          <span className="ml-2 text-xs text-slate-400">({row.accuracyPct}%)</span>
+                          <span className="ml-2 text-xs text-slate-500">({row.accuracyPct}%)</span>
                         </td>
-                        <td className="font-mono-tabular px-5 py-4 font-bold text-indigo-600 dark:text-indigo-400">
+                        <td className="font-mono-tabular px-5 py-3.5 font-semibold text-[#1e3a5f] dark:text-blue-400">
                           {row.totalScore}
                         </td>
-                        <td className="font-mono-tabular px-5 py-4 font-bold">
+                        <td className="font-mono-tabular px-5 py-3.5 font-semibold text-slate-900 dark:text-slate-100">
                           {formatDurationPrecise(row.timeTakenMs)}
                         </td>
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-1.5 text-xs">
-                            <Flame className="h-3.5 w-3.5 text-amber-500" />
-                            <span className="font-mono-tabular font-semibold">{row.bestStreak} streak</span>
-                          </div>
-                          {row.tieBreakNote && (
-                            <div className="mt-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                              {row.tieBreakNote}
-                            </div>
-                          )}
+                        <td className="px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400">
+                          <div className="font-mono-tabular font-medium">{row.bestStreak} streak</div>
+                          {row.tieBreakNote && <div className="mt-0.5 text-[11px]">{row.tieBreakNote}</div>}
                         </td>
-                        <td className="px-5 py-4">
+                        <td className="px-5 py-3.5">
                           <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            className={`inline-flex rounded border px-2 py-0.5 text-xs font-medium ${
                               row.status === 'timed_out'
-                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
                             }`}
                           >
-                            {row.status === 'timed_out' ? 'Auto-Timed Out' : 'Submitted'}
+                            {row.status === 'timed_out' ? 'Time Expired' : 'Submitted'}
                           </span>
                         </td>
                       </tr>
