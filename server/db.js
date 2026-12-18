@@ -472,7 +472,52 @@ const LOGIC_CIRCUIT_QUESTIONS = [
   },
 ];
 
-const TECH_QUIZ_QUESTIONS = [
+const EXTRA_15_QUESTIONS = [
+  {
+    q: 'Which hardware technique stores recently accessed memory data closer to the CPU to reduce access latency?',
+    a: 'Virtual memory',
+    b: 'Cache memory',
+    c: 'Direct memory access',
+    d: 'Register renaming',
+    correct: 'B',
+    exp: 'Cache memory keeps recently/frequently accessed data close to the CPU for fast retrieval.',
+  },
+  {
+    q: 'What effect occurs in a MOSFET when increasing drain-to-source voltage in saturation shortens the effective conductive channel?',
+    a: 'Avalanche breakdown',
+    b: 'Subthreshold conduction',
+    c: 'Channel-length modulation',
+    d: 'Body effect',
+    correct: 'C',
+    exp: 'Channel-length modulation reduces effective channel length as V_DS increases in saturation.',
+  },
+  {
+    q: 'Which destructive condition in a BJT occurs when rising junction temperature causes collector current to increase uncontrollably?',
+    a: 'Early effect',
+    b: 'Punch-through',
+    c: 'Miller effect',
+    d: 'Thermal runaway',
+    correct: 'D',
+    exp: 'Thermal runaway is a positive-feedback loop between junction temperature and collector current.',
+  },
+  {
+    q: 'What phenomenon in a level-triggered JK flip-flop causes rapid, uncontrolled output toggling when both inputs are HIGH?',
+    a: 'Race-around condition',
+    b: 'Setup violation',
+    c: 'Metastability',
+    d: 'Clock skew',
+    correct: 'A',
+    exp: 'When J=K=1 and the clock stays HIGH longer than the propagation delay, the output toggles repeatedly (race-around).',
+  },
+  {
+    q: 'According to the Maximum Power Transfer Theorem, how must load resistance relate to Thevenin resistance in a DC circuit?',
+    a: 'Load resistance must be zero',
+    b: 'Load resistance must be double',
+    c: 'They must be equal',
+    d: 'Load resistance must be infinite',
+    correct: 'C',
+    exp: 'Maximum power is transferred to the load when R_L equals R_Th.',
+  },
   {
     q: 'Von Neumann architecture uses:',
     a: 'Separate memory for data and instructions',
@@ -508,6 +553,15 @@ const TECH_QUIZ_QUESTIONS = [
     d: 'Johnson counter',
     correct: 'B',
     exp: 'A Mod-10 counter counts 10 states (0 to 9) and is called a decade counter.',
+  },
+  {
+    q: 'Superposition theorem is based on:',
+    a: 'Reciprocity',
+    b: 'Non-linearity',
+    c: 'Linearity',
+    d: 'Conservation of energy',
+    correct: 'C',
+    exp: 'The superposition theorem applies only to linear circuits obeying additivity and homogeneity.',
   },
   {
     q: 'Which component of a computer performs arithmetic and logical operations?',
@@ -557,105 +611,94 @@ const TECH_QUIZ_QUESTIONS = [
 ];
 
 export function seedIfEmpty() {
-  const nowMs = Date.now();
-  const nowIso = new Date(nowMs).toISOString();
-  const newerIso = new Date(nowMs + 1000).toISOString();
-  const logicQuizId = 'quiz-logic-circuit-30';
-  const techQuizId = 'quiz-sscs-tech-45';
+  const nowIso = new Date().toISOString();
+  const mainQuizId = 'quiz-logic-circuit-30';
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    // Remove legacy sample quizzes so only the 30-circuit Logic Challenge exists as requested
-    db.prepare("DELETE FROM quizzes WHERE id IN ('quiz-sscs-2026', 'quiz-speed-sprint')").run();
+    // Keep only ONE unified 45-question exam (30 Logic Circuits + 15 Electronics & Architecture)
+    db.prepare("DELETE FROM quizzes WHERE id IN ('quiz-sscs-2026', 'quiz-speed-sprint', 'quiz-sscs-tech-45')").run();
 
-    const existingLogic = db.prepare('SELECT id FROM quizzes WHERE id = ?').get(logicQuizId);
-    if (!existingLogic) {
+    const existingMain = db.prepare('SELECT id FROM quizzes WHERE id = ?').get(mainQuizId);
+    if (!existingMain) {
       db.prepare(`
         INSERT INTO quizzes (
           id, code, title, description, instructions, timer_mode, time_limit_seconds,
           marks_per_correct, negative_marks, display_mode, starts_at, ends_at, status, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, 'stopwatch', 0, 1, 0, 'single', NULL, NULL, 'published', ?, ?)
       `).run(
-        logicQuizId,
-        'LOGIC-30',
-        'Logic Circuit Challenge (30 Circuits)',
-        'Predict the final digital output (0 or 1) across 30 visual logic gate circuits. No time limit — the competitor with the highest accuracy in the least completion time wins!',
-        '1. No Time Limit: A precision stopwatch starts when you click "Start Exam Now" and stops when you submit.\n2. Winner Rule: Highest correct answers wins first. Ties in score are won by the participant who finishes in the least time.\n3. Tie-Breaker: If both score and time match, longest correct streak followed by earliest submission wins.\n4. Use the built-in Logic Gate Cheat Sheet anytime during the challenge.',
+        mainQuizId,
+        'SSCS-45',
+        'SSCS Tech & Logic Championship (45 Questions)',
+        'Complete 45-question competition combining 30 visual Logic Gate Circuits and 15 Computer Architecture, MOSFET/BJT, Flip-Flop & Circuit Theorem MCQs. Highest accuracy in the least completion time wins!',
+        '1. Full Name and Phone Number are mandatory to register.\n2. Total 45 Questions (30 Digital Logic Circuits + 15 Electronics & Computer Architecture MCQs).\n3. No fixed cutoff timer: a real-time server stopwatch starts when you click "Start Exam Now" and records the exact minutes and seconds you take.\n4. Winner Rule: Highest correct answers wins first; ties are broken by the fastest completion time.',
         nowIso,
         nowIso
       );
-
-      const insertQ = db.prepare(`
-        INSERT INTO questions (
-          id, quiz_id, sort_order, question_text, option_a, option_b, option_c, option_d, correct_option, explanation, circuit_spec, created_at
-        ) VALUES (?, ?, ?, ?, '0', '1', '', '', ?, ?, ?, ?)
-      `);
-
-      LOGIC_CIRCUIT_QUESTIONS.forEach((item, idx) => {
-        insertQ.run(
-          `lc-${idx + 1}`,
-          logicQuizId,
-          idx + 1,
-          item.q,
-          item.correct,
-          item.exp,
-          JSON.stringify(item.spec),
-          nowIso
-        );
-      });
     } else {
-      // Ensure existing 30 questions get updated clean text + circuit_spec SVG diagrams
-      const updateQ = db.prepare(`
-        UPDATE questions
-        SET question_text = ?,
-            explanation = ?,
-            circuit_spec = ?
-        WHERE id = ?
-      `);
-      LOGIC_CIRCUIT_QUESTIONS.forEach((item, idx) => {
-        updateQ.run(item.q, item.exp, JSON.stringify(item.spec), `lc-${idx + 1}`);
-      });
-    }
-
-    const existingTech = db.prepare('SELECT id FROM quizzes WHERE id = ?').get(techQuizId);
-    if (!existingTech) {
       db.prepare(`
-        INSERT INTO quizzes (
-          id, code, title, description, instructions, timer_mode, time_limit_seconds,
-          marks_per_correct, negative_marks, display_mode, starts_at, ends_at, status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, 'stopwatch', 0, 1, 0, 'single', NULL, NULL, 'published', ?, ?)
-      `).run(
-        techQuizId,
-        'SSCS-TECH',
-        'SSCS Electronics & Computer Architecture Quiz',
-        'Timed competition on Computer Architecture, MOSFET/BJT Electronics, Digital Counters, and Circuit Theorems. Highest accuracy in the least completion time wins!',
-        '1. Full Name and Phone Number are mandatory to register.\n2. No fixed cutoff timer: your live stopwatch starts when you click "Start Exam Now" and records your exact minutes & seconds.\n3. Winner Rule: Highest correct answers wins first; ties are broken by the fastest completion time.',
-        newerIso,
-        newerIso
-      );
-
-      const insertTechQ = db.prepare(`
-        INSERT INTO questions (
-          id, quiz_id, sort_order, question_text, option_a, option_b, option_c, option_d, correct_option, explanation, circuit_spec, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
-      `);
-
-      TECH_QUIZ_QUESTIONS.forEach((item, idx) => {
-        insertTechQ.run(
-          `tq-${idx + 1}`,
-          techQuizId,
-          idx + 1,
-          item.q,
-          item.a,
-          item.b,
-          item.c,
-          item.d,
-          item.correct,
-          item.exp,
-          newerIso
-        );
-      });
+        UPDATE quizzes
+        SET code = 'SSCS-45',
+            title = 'SSCS Tech & Logic Championship (45 Questions)',
+            description = 'Complete 45-question competition combining 30 visual Logic Gate Circuits and 15 Computer Architecture, MOSFET/BJT, Flip-Flop & Circuit Theorem MCQs. Highest accuracy in the least completion time wins!',
+            instructions = '1. Full Name and Phone Number are mandatory to register.\n2. Total 45 Questions (30 Digital Logic Circuits + 15 Electronics & Computer Architecture MCQs).\n3. No fixed cutoff timer: a real-time server stopwatch starts when you click "Start Exam Now" and records the exact minutes and seconds you take.\n4. Winner Rule: Highest correct answers wins first; ties are broken by the fastest completion time.',
+            updated_at = ?
+        WHERE id = ?
+      `).run(nowIso, mainQuizId);
     }
+
+    const upsertQ = db.prepare(`
+      INSERT INTO questions (
+        id, quiz_id, sort_order, question_text, option_a, option_b, option_c, option_d, correct_option, explanation, circuit_spec, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        quiz_id = excluded.quiz_id,
+        sort_order = excluded.sort_order,
+        question_text = excluded.question_text,
+        option_a = excluded.option_a,
+        option_b = excluded.option_b,
+        option_c = excluded.option_c,
+        option_d = excluded.option_d,
+        correct_option = excluded.correct_option,
+        explanation = excluded.explanation,
+        circuit_spec = excluded.circuit_spec
+    `);
+
+    // Questions 1..30: Visual Logic Circuits
+    LOGIC_CIRCUIT_QUESTIONS.forEach((item, idx) => {
+      upsertQ.run(
+        `lc-${idx + 1}`,
+        mainQuizId,
+        idx + 1,
+        item.q,
+        '0',
+        '1',
+        '',
+        '',
+        item.correct,
+        item.exp,
+        JSON.stringify(item.spec),
+        nowIso
+      );
+    });
+
+    // Questions 31..45: 15 Electronics & Computer Architecture MCQs
+    EXTRA_15_QUESTIONS.forEach((item, idx) => {
+      upsertQ.run(
+        `eq-${idx + 1}`,
+        mainQuizId,
+        30 + idx + 1,
+        item.q,
+        item.a,
+        item.b,
+        item.c,
+        item.d,
+        item.correct,
+        item.exp,
+        '',
+        nowIso
+      );
+    });
 
     db.exec('COMMIT');
   } catch (err) {

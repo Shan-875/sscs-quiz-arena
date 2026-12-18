@@ -1,8 +1,34 @@
-import React from 'react';
-import { Trophy, Zap, Shield, Sun, Moon, LayoutGrid, ExternalLink } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Trophy, Zap, Shield, Sun, Moon, LayoutGrid, ExternalLink, Clock } from 'lucide-react';
 
-export default function Header({ portalMode, activeView, onNavigate, darkMode, onToggleTheme, isQuizLocked }) {
+export default function Header({
+  portalMode,
+  activeView,
+  onNavigate,
+  darkMode,
+  onToggleTheme,
+  isQuizLocked,
+  clockOffsetMs = 0,
+}) {
   const isAdminPortal = portalMode === 'admin';
+  const [nowTick, setNowTick] = useState(Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const serverDate = new Date(nowTick + clockOffsetMs);
+  const liveTimeStr = serverDate.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  const liveDateStr = serverDate.toLocaleDateString([], {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 
   const examNavItems = [
     { id: 'lobby', label: 'Exam Portal', icon: LayoutGrid },
@@ -51,6 +77,18 @@ export default function Header({ portalMode, activeView, onNavigate, darkMode, o
         </button>
 
         <nav className="flex items-center gap-1.5 sm:gap-2">
+          {/* Real-Time Server Clock */}
+          <div
+            className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-slate-100/80 px-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-900/90 lg:flex"
+            title="Live Real-Time Clock"
+          >
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+            <Clock className="h-3.5 w-3.5 text-indigo-500" />
+            <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">{liveTimeStr}</span>
+            <span className="text-slate-400">&bull;</span>
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">{liveDateStr}</span>
+          </div>
+
           {!isQuizLocked && !isAdminPortal && (
             <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-900/90">
               {examNavItems.map((item) => {

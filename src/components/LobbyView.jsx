@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Timer,
   Trophy,
@@ -9,11 +9,67 @@ import {
   Award,
   Layers,
   ShieldAlert,
+  Clock,
+  Radio,
+  Crown,
 } from 'lucide-react';
-import { formatDurationPrecise, formatSecondsHuman } from '../utils/format';
+import { apiRequest, apiUrl } from '../utils/api';
+import {
+  formatDurationPrecise,
+  formatMinutesAndSeconds,
+  formatMinutesDecimal,
+  formatSecondsHuman,
+} from '../utils/format';
 
-export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderboard }) {
+export default function LobbyView({ quizzes, loading, clockOffsetMs = 0, onJoinQuiz, onOpenLeaderboard }) {
   const firstLiveQuiz = quizzes.find((q) => q.windowStatus === 'live' && q.questionCount > 0) || quizzes[0];
+  const [nowTick, setNowTick] = useState(Date.now());
+  const [liveBoard, setLiveBoard] = useState(null);
+
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 500);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!firstLiveQuiz?.id) return;
+    let active = true;
+
+    apiRequest(`/api/quizzes/${encodeURIComponent(firstLiveQuiz.id)}/leaderboard`)
+      .then((data) => {
+        if (active) setLiveBoard(data);
+      })
+      .catch(() => {});
+
+    const es = new EventSource(apiUrl(`/api/quizzes/${encodeURIComponent(firstLiveQuiz.id)}/leaderboard/stream`));
+    es.addEventListener('leaderboard', (evt) => {
+      if (!active) return;
+      try {
+        const parsed = JSON.parse(evt.data);
+        setLiveBoard((prev) => ({ ...(prev || {}), ...parsed }));
+      } catch {
+        // ignore malformed frame
+      }
+    });
+
+    return () => {
+      active = false;
+      es.close();
+    };
+  }, [firstLiveQuiz?.id]);
+
+  const serverDate = new Date(nowTick + clockOffsetMs);
+  const liveClockStr = serverDate.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  const liveDateStr = serverDate.toLocaleDateString([], {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
@@ -24,10 +80,18 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
 
         <div className="relative z-10 grid gap-8 lg:grid-cols-12 lg:items-center">
           <div className="space-y-4 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              <span>Official Exam Portal</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                <span>Official Exam Portal</span>
+              </div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-100 backdrop-blur-sm">
+                <Clock className="h-3.5 w-3.5 text-emerald-300" />
+                <span className="font-mono-tabular font-bold">{liveClockStr}</span>
+                <span className="opacity-80">&bull; {liveDateStr}</span>
+              </div>
             </div>
+
             <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
               Highest Accuracy.
               <br />
@@ -36,8 +100,8 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
               </span>
             </h1>
             <p className="max-w-2xl text-sm text-indigo-100/90 sm:text-base">
-              Register with your name, start the exam, and let our server-side precision timer record your exact
-              completion speed. Complete with the highest score in the shortest time to take #1 on the live leaderboard.
+              Register with your name and phone number, start the 45-question exam, and let our real-time server
+              stopwatch record your exact completion minutes and seconds.
             </p>
 
             {firstLiveQuiz && (
@@ -74,7 +138,7 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
                   1
                 </span>
                 <span>
-                  <strong className="text-white">Highest Correct Answers:</strong> Accuracy leads the standings.
+                  <strong className="text-white">Highest Correct Answers:</strong> Accuracy leads the standings across all 45 questions.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
@@ -82,8 +146,7 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
                   2
                 </span>
                 <span>
-                  <strong className="text-white">Least Completion Time:</strong> Server stopwatch measures your exact
-                  speed to the millisecond.
+                  <strong className="text-white">Least Completion Time:</strong> Server stopwatch measures exact minutes &amp; seconds.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
@@ -91,8 +154,7 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
                   3
                 </span>
                 <span>
-                  <strong className="text-white">Tie-Breaker Rule:</strong> Longest consecutive correct streak, then
-                  earliest submission timestamp.
+                  <strong className="text-white">Tie-Breaker Rule:</strong> Longest consecutive correct streak, then earliest submission.
                 </span>
               </li>
             </ol>
@@ -100,24 +162,17 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
         </div>
       </section>
 
-      {/* Active Competitions Grid */}
+      {/* Active Competition Card */}
       <section className="space-y-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">Available Exams</h2>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">Active Exam</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Select an exam to register and begin, or open the Live Leaderboard.
+            One unified 45-question examination — click Enter Exam to register and start the clock.
           </p>
         </div>
 
         {loading ? (
-          <div className="grid gap-5 md:grid-cols-2">
-            {[1, 2].map((n) => (
-              <div
-                key={n}
-                className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white/60 p-6 dark:border-slate-800 dark:bg-slate-900/60"
-              />
-            ))}
-          </div>
+          <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white/60 p-6 dark:border-slate-800 dark:bg-slate-900/60" />
         ) : quizzes.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-900/50">
             <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-slate-400" />
@@ -127,7 +182,7 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
             </p>
           </div>
         ) : (
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className={`grid gap-5 ${quizzes.length > 1 ? 'md:grid-cols-2' : ''}`}>
             {quizzes.map((quiz) => {
               const isLive = quiz.windowStatus === 'live';
               const isUpcoming = quiz.windowStatus === 'upcoming';
@@ -141,7 +196,7 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
               return (
                 <article
                   key={quiz.id}
-                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-indigo-500/50"
+                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-indigo-500/50"
                 >
                   <div>
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -164,7 +219,7 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
                     </div>
 
                     <h3 className="text-xl font-bold text-slate-900 dark:text-white">{quiz.title}</h3>
-                    <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
+                    <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
                       {quiz.description || 'Competitive exam ranked by accuracy and completion speed.'}
                     </p>
 
@@ -181,7 +236,7 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
                       <div className="flex flex-col">
                         <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                           <Layers className="h-3.5 w-3.5 text-violet-500" />
-                          Questions
+                          Total Questions
                         </span>
                         <span className="font-mono-tabular mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
                           {quiz.questionCount}
@@ -199,20 +254,20 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
                     </div>
 
                     {quiz.leader ? (
-                      <div className="mt-4 flex items-center justify-between rounded-xl border border-amber-500/20 bg-amber-500/5 px-3.5 py-2 text-xs">
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3.5 py-2 text-xs">
                         <div className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-300">
                           <Trophy className="h-4 w-4 text-amber-500" />
-                          <span>Leader: {quiz.leader.name}</span>
+                          <span>Current Winner: {quiz.leader.name}</span>
                         </div>
                         <span className="font-mono-tabular font-bold text-slate-700 dark:text-slate-200">
                           {quiz.leader.correctCount}/{quiz.leader.totalQuestions} &bull;{' '}
-                          {formatDurationPrecise(quiz.leader.timeTakenMs)}
+                          {formatMinutesAndSeconds(quiz.leader.timeTakenMs)} ({formatMinutesDecimal(quiz.leader.timeTakenMs)})
                         </span>
                       </div>
                     ) : (
                       <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-400">
                         <CheckCircle2 className="h-4 w-4 text-slate-400" />
-                        <span>Be the first to set the fastest benchmark!</span>
+                        <span>Be the first to set the fastest benchmark across all {quiz.questionCount} questions!</span>
                       </div>
                     )}
                   </div>
@@ -242,6 +297,111 @@ export default function LobbyView({ quizzes, loading, onJoinQuiz, onOpenLeaderbo
           </div>
         )}
       </section>
+
+      {/* Real-Time Live Standings Preview on Homepage */}
+      {liveBoard && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">Real-Time Live Standings</h2>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-500">
+                <Radio className="h-3 w-3 animate-pulse" />
+                LIVE
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenLeaderboard(firstLiveQuiz?.id)}
+              className="text-xs font-bold text-indigo-600 hover:underline dark:text-indigo-400"
+            >
+              Open Full Leaderboard &rarr;
+            </button>
+          </div>
+
+          {liveBoard.activeParticipants?.length > 0 && (
+            <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/5 p-4 dark:bg-slate-900">
+              <div className="mb-2.5 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                Currently Taking Exam ({liveBoard.activeParticipants.length})
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {liveBoard.activeParticipants.map((ap) => {
+                  const elapsed = Math.max(0, nowTick + clockOffsetMs - (ap.startedAtMs || nowTick));
+                  return (
+                    <div
+                      key={ap.id}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-950"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-slate-900 dark:text-white">{ap.name}</div>
+                        <div className="font-mono-tabular text-slate-500">
+                          {ap.answeredCount}/{ap.totalQuestions} answered
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-mono-tabular font-bold text-indigo-600 dark:text-indigo-400">
+                          {formatMinutesAndSeconds(elapsed)}
+                        </div>
+                        <div className="font-mono-tabular text-[10px] text-slate-400">
+                          {formatMinutesDecimal(elapsed)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            {liveBoard.leaderboard?.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                No completed submissions yet. Winners and completion times will appear here live!
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                    <tr>
+                      <th className="px-5 py-3">Rank</th>
+                      <th className="px-5 py-3">Participant</th>
+                      <th className="px-5 py-3">Correct Answers</th>
+                      <th className="px-5 py-3">Completion Time (Minutes)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {liveBoard.leaderboard.slice(0, 10).map((row) => (
+                      <tr key={row.id} className={row.isWinner ? 'bg-amber-500/5' : ''}>
+                        <td className="font-mono-tabular px-5 py-3 font-extrabold">
+                          <span className="inline-flex items-center gap-1.5">
+                            #{row.rank}
+                            {row.isWinner && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400">
+                                <Crown className="h-3 w-3" />
+                                Winner
+                              </span>
+                            )}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3 font-bold">{row.name}</td>
+                        <td className="font-mono-tabular px-5 py-3">
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">{row.correctCount}</span> /{' '}
+                          {row.totalQuestions}
+                        </td>
+                        <td className="font-mono-tabular px-5 py-3">
+                          <span className="font-bold">{formatMinutesAndSeconds(row.timeTakenMs)}</span>
+                          <span className="ml-2 text-xs text-slate-400">
+                            ({formatMinutesDecimal(row.timeTakenMs)} / {formatDurationPrecise(row.timeTakenMs)})
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

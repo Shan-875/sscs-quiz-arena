@@ -58,19 +58,15 @@ try {
     assert.ok(html.includes('SSCS Quiz Arena'));
   }
 
-  console.log('2. Seeded quizzes (SSCS-TECH 9Qs & LOGIC-30 30Qs) check...');
+  console.log('2. Seeded unified 45-question exam (SSCS-45: 30 circuits + 15 MCQs) check...');
   const listRes = await req('/api/quizzes');
   assert.equal(listRes.status, 200);
-  assert.equal(listRes.data.quizzes.length, 2);
-  const techLookup = await req('/api/quizzes/code/SSCS-TECH');
-  assert.equal(techLookup.status, 200);
-  assert.equal(techLookup.data.quiz.questionCount, 9);
-  assert.equal(techLookup.data.quiz.timerMode, 'stopwatch');
-  const logicLookup = await req('/api/quizzes/code/LOGIC-30');
-  assert.equal(logicLookup.status, 200);
-  assert.equal(logicLookup.data.quiz.questionCount, 30);
-  assert.equal(logicLookup.data.quiz.timerMode, 'stopwatch');
-  assert.equal(logicLookup.data.quiz.timeLimitSeconds, 0);
+  assert.equal(listRes.data.quizzes.length, 1);
+  const mainLookup = await req('/api/quizzes/code/SSCS-45');
+  assert.equal(mainLookup.status, 200);
+  assert.equal(mainLookup.data.quiz.questionCount, 45);
+  assert.equal(mainLookup.data.quiz.timerMode, 'stopwatch');
+  assert.equal(mainLookup.data.quiz.timeLimitSeconds, 0);
 
   console.log('3. Admin authentication & stopwatch quiz creation...');
   const oldPinRes = await req('/api/admin/login', { method: 'POST', body: { pin: 'admin123' } });

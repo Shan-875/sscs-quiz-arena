@@ -58,6 +58,7 @@ export default function App() {
   const [selectedQuizId, setSelectedQuizId] = useState(null);
   const [attemptTokens, setAttemptTokens] = useState(loadSessionTokens);
   const [isQuizLocked, setIsQuizLocked] = useState(false);
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -105,6 +106,9 @@ export default function App() {
   const fetchQuizzes = useCallback(async () => {
     try {
       const data = await apiRequest('/api/quizzes');
+      if (data?.serverNowMs) {
+        setClockOffsetMs(data.serverNowMs - Date.now());
+      }
       const list = data.quizzes || [];
       setQuizzes(list);
       if (!selectedQuizId && list.length > 0) {
@@ -169,6 +173,7 @@ export default function App() {
         darkMode={darkMode}
         onToggleTheme={() => setDarkMode((d) => !d)}
         isQuizLocked={isQuizLocked}
+        clockOffsetMs={clockOffsetMs}
       />
 
       <main className="pb-16">
@@ -176,6 +181,7 @@ export default function App() {
           <LobbyView
             quizzes={quizzes}
             loading={loadingQuizzes}
+            clockOffsetMs={clockOffsetMs}
             onJoinQuiz={handleJoinQuiz}
             onOpenLeaderboard={handleOpenLeaderboard}
           />
