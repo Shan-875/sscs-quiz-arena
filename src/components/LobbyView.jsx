@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { apiRequest, apiUrl } from '../utils/api';
 import {
+  formatDateTimeWithSeconds,
   formatDurationPrecise,
   formatMinutesAndSeconds,
   formatMinutesDecimal,
@@ -366,10 +367,11 @@ export default function LobbyView({ quizzes, loading, clockOffsetMs = 0, onJoinQ
                       <th className="px-5 py-3">Participant</th>
                       <th className="px-5 py-3">Correct Answers</th>
                       <th className="px-5 py-3">Completion Time (Minutes)</th>
+                      <th className="px-5 py-3">Date &amp; Time</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {liveBoard.leaderboard.slice(0, 10).map((row) => (
+                    {liveBoard.leaderboard.map((row) => (
                       <tr key={row.id} className={row.isWinner ? 'bg-amber-500/5' : ''}>
                         <td className="font-mono-tabular px-5 py-3 font-extrabold">
                           <span className="inline-flex items-center gap-1.5">
@@ -382,7 +384,12 @@ export default function LobbyView({ quizzes, loading, clockOffsetMs = 0, onJoinQ
                             )}
                           </span>
                         </td>
-                        <td className="px-5 py-3 font-bold">{row.name}</td>
+                        <td className="px-5 py-3">
+                          <div className="font-bold">{row.name}</div>
+                          {row.identifier && (
+                            <div className="text-xs text-slate-500 dark:text-slate-400">{row.identifier}</div>
+                          )}
+                        </td>
                         <td className="font-mono-tabular px-5 py-3">
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">{row.correctCount}</span> /{' '}
                           {row.totalQuestions}
@@ -392,6 +399,10 @@ export default function LobbyView({ quizzes, loading, clockOffsetMs = 0, onJoinQ
                           <span className="ml-2 text-xs text-slate-400">
                             ({formatMinutesDecimal(row.timeTakenMs)} / {formatDurationPrecise(row.timeTakenMs)})
                           </span>
+                        </td>
+                        <td className="px-5 py-3 text-xs text-slate-500 dark:text-slate-400">
+                          <div>Start: {formatDateTimeWithSeconds(row.startedAtMs)}</div>
+                          <div>Finish: {formatDateTimeWithSeconds(row.submittedAtMs)}</div>
                         </td>
                       </tr>
                     ))}

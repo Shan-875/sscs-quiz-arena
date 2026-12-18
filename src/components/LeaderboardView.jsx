@@ -15,7 +15,12 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { apiRequest, apiUrl } from '../utils/api';
-import { formatDurationPrecise, formatMinutesAndSeconds, formatMinutesDecimal } from '../utils/format';
+import {
+  formatDateTimeWithSeconds,
+  formatDurationPrecise,
+  formatMinutesAndSeconds,
+  formatMinutesDecimal,
+} from '../utils/format';
 
 export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz, onJoinQuiz }) {
   const [board, setBoard] = useState(null);
@@ -334,6 +339,10 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
                       </div>
                     </div>
 
+                    <div className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
+                      Finished: <span className="font-semibold">{formatDateTimeWithSeconds(entry.submittedAtMs)}</span>
+                    </div>
+
                     {entry.tieBreakNote && (
                       <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                         <Award className="h-3.5 w-3.5" />
@@ -383,7 +392,8 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
                       <th className="px-5 py-3.5">Participant</th>
                       <th className="px-5 py-3.5">Correct Answers</th>
                       <th className="px-5 py-3.5">Total Score</th>
-                      <th className="px-5 py-3.5">Time Taken</th>
+                      <th className="px-5 py-3.5">Completion Time</th>
+                      <th className="px-5 py-3.5">Date &amp; Time</th>
                       <th className="px-5 py-3.5">Tie-Break / Streak</th>
                       <th className="px-5 py-3.5">Status</th>
                     </tr>
@@ -441,6 +451,16 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
                           <div className="font-bold">{formatMinutesAndSeconds(row.timeTakenMs)}</div>
                           <div className="text-[11px] text-slate-400">
                             {formatMinutesDecimal(row.timeTakenMs)} &bull; {formatDurationPrecise(row.timeTakenMs)}
+                          </div>
+                        </td>
+                        <td className="px-5 py-4 text-xs text-slate-500 dark:text-slate-400">
+                          <div>
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">Start:</span>{' '}
+                            {formatDateTimeWithSeconds(row.startedAtMs)}
+                          </div>
+                          <div>
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">Finish:</span>{' '}
+                            {formatDateTimeWithSeconds(row.submittedAtMs)}
                           </div>
                         </td>
                         <td className="px-5 py-4">

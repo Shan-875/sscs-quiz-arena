@@ -30,6 +30,7 @@ import {
 import { apiRequest, apiUrl } from '../utils/api';
 import {
   formatDateTime,
+  formatDateTimeWithSeconds,
   formatDurationPrecise,
   formatMinutesAndSeconds,
   formatMinutesDecimal,
@@ -127,7 +128,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
   const [overview, setOverview] = useState(null);
   const [selectedQuizId, setSelectedQuizId] = useState(null);
   const [quizDetail, setQuizDetail] = useState(null);
-  const [activeTab, setActiveTab] = useState('questions');
+  const [activeTab, setActiveTab] = useState('participants');
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
@@ -746,8 +747,8 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
                 <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-950">
                   {[
+                    { id: 'participants', label: `All Participants (${quizDetail.participants.length})`, icon: Users },
                     { id: 'questions', label: `Questions (${quizDetail.questions.length})`, icon: Layers },
-                    { id: 'participants', label: `Results (${quizDetail.participants.length})`, icon: Users },
                     { id: 'settings', label: 'Settings & Timer', icon: Settings },
                   ].map((tab) => {
                     const Icon = tab.icon;
@@ -1044,8 +1045,8 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                     </div>
                                   </td>
                                   <td className="px-4 py-3 text-[11px] text-slate-500 dark:text-slate-400">
-                                    <div>Start: {p.startedAtMs ? formatDateTime(new Date(p.startedAtMs).toISOString()) : '—'}</div>
-                                    <div>End: {p.submittedAtMs ? formatDateTime(new Date(p.submittedAtMs).toISOString()) : '—'}</div>
+                                    <div>Start: {formatDateTimeWithSeconds(p.startedAtMs)}</div>
+                                    <div>Finish: {formatDateTimeWithSeconds(p.submittedAtMs)}</div>
                                   </td>
                                   <td className="px-4 py-3 text-right">
                                     <div className="inline-flex items-center gap-1">
@@ -1566,22 +1567,18 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 <div className="grid gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-950/60 sm:grid-cols-3">
                   <div>
                     <span className="text-slate-500">Registered:</span>{' '}
-                    <span className="font-semibold">{formatDateTime(selectedParticipantDetail.participant.registeredAt)}</span>
+                    <span className="font-semibold">{formatDateTimeWithSeconds(selectedParticipantDetail.participant.registeredAt)}</span>
                   </div>
                   <div>
                     <span className="text-slate-500">Started:</span>{' '}
                     <span className="font-semibold">
-                      {selectedParticipantDetail.participant.startedAtMs
-                        ? formatDateTime(new Date(selectedParticipantDetail.participant.startedAtMs).toISOString())
-                        : '—'}
+                      {formatDateTimeWithSeconds(selectedParticipantDetail.participant.startedAtMs)}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-500">Submitted:</span>{' '}
                     <span className="font-semibold">
-                      {selectedParticipantDetail.participant.submittedAtMs
-                        ? formatDateTime(new Date(selectedParticipantDetail.participant.submittedAtMs).toISOString())
-                        : '—'}
+                      {formatDateTimeWithSeconds(selectedParticipantDetail.participant.submittedAtMs)}
                     </span>
                   </div>
                 </div>
