@@ -25,7 +25,12 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
-import { formatDurationPrecise, formatSecondsHuman } from '../utils/format';
+import {
+  formatDurationPrecise,
+  formatMinutesAndSeconds,
+  formatMinutesDecimal,
+  formatSecondsHuman,
+} from '../utils/format';
 import TimerRing from './TimerRing';
 import CircuitDiagram from './CircuitDiagram';
 
@@ -207,6 +212,11 @@ export default function ParticipantArena({
   async function handleRegister(e) {
     e.preventDefault();
     if (!name.trim()) return;
+    const digits = contact.replace(/\D/g, '');
+    if (digits.length < 7 || digits.length > 15) {
+      setError('Please enter a valid phone number (7 to 15 digits).');
+      return;
+    }
     setError('');
     setSubmittingReg(true);
     try {
@@ -215,6 +225,7 @@ export default function ParticipantArena({
         body: {
           name: name.trim(),
           identifier: identifier.trim(),
+          phone: contact.trim(),
           contact: contact.trim(),
           department: department.trim(),
         },
@@ -389,20 +400,38 @@ export default function ParticipantArena({
             </div>
 
             <form onSubmit={handleRegister} className="space-y-4">
-              <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
-                  Participant Full Name <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={80}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your full name for the leaderboard"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Participant Full Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Enter your full name"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Phone Number <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    minLength={7}
+                    maxLength={20}
+                    value={contact}
+                    onChange={(e) => setContact(e.target.value)}
+                    placeholder="e.g. +91 98765 43210"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
+                </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -432,20 +461,6 @@ export default function ParticipantArena({
                     className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
-                  Email or Phone <span className="text-xs font-normal text-slate-400">(optional, visible to Admin)</span>
-                </label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={contact}
-                  onChange={(e) => setContact(e.target.value)}
-                  placeholder="e.g. student@college.edu or +91 98..."
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                />
               </div>
 
               {error && (
@@ -1023,8 +1038,11 @@ export default function ParticipantArena({
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Completion Time</div>
-              <div className="font-mono-tabular mt-1 text-2xl font-extrabold text-slate-900 dark:text-white">
-                {formatDurationPrecise(participant.timeTakenMs)}
+              <div className="font-mono-tabular mt-1 text-xl font-extrabold text-slate-900 dark:text-white sm:text-2xl">
+                {formatMinutesAndSeconds(participant.timeTakenMs)}
+              </div>
+              <div className="font-mono-tabular mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {formatMinutesDecimal(participant.timeTakenMs)} ({formatDurationPrecise(participant.timeTakenMs)})
               </div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">

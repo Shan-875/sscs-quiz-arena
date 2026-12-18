@@ -222,11 +222,15 @@ app.post('/api/quizzes/:id/register', (req, res) => {
 
   const name = String(req.body?.name || '').trim();
   const identifier = String(req.body?.identifier || '').trim().slice(0, 64);
-  const contact = String(req.body?.contact || '').trim().slice(0, 120);
+  const contact = String(req.body?.phone ?? req.body?.contact ?? '').trim().slice(0, 120);
   const department = String(req.body?.department || '').trim().slice(0, 80);
 
   if (name.length < 2 || name.length > 80) {
-    return res.status(400).json({ error: 'Please enter your name (2 to 80 characters).' });
+    return res.status(400).json({ error: 'Please enter your full name (2 to 80 characters).' });
+  }
+  const phoneDigits = contact.replace(/\D/g, '');
+  if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+    return res.status(400).json({ error: 'Please enter a valid phone number (7 to 15 digits).' });
   }
 
   const id = `p-${crypto.randomUUID()}`;
@@ -379,6 +383,7 @@ app.put('/api/attempts/:token/answer', (req, res) => {
     `).run(`ans-${crypto.randomUUID()}`, participant.id, questionId, selectedOption, nowMs);
   }
 
+  broadcastLeaderboard(participant.quiz_id);
   res.json({ ok: true, savedAtMs: nowMs, questionId, selectedOption });
 });
 
@@ -790,6 +795,74 @@ app.post('/api/admin/quizzes/:id/questions', requireAdmin, (req, res) => {
       createdAt: q.created_at,
     },
   });
+});
+
+app.post('/api/admin/quizzes/:id/questions/bulk', requireAdmin, (req, res) => {
+  const quiz = db.prepare('SELECT id FROM quizzes WHERE id = ?').get(req.params.id);
+  if (!quiz) return res.status(404).json({ error: 'Quiz not found.' });
+
+  const items = Array.isArray(req.body?.questions) ? req.body.questions : [];
+  if (items.length === 0) {
+    return res.status(400).json({ error: 'Provide at least one question to import.' });
+  }
+
+  let maxOrder =
+    db.prepare('SELECT COALESCE(MAX(sort_order), 0) AS maxOrder FROM questions WHERE quiz_id = ?').get(quiz.id)
+      ?.maxOrder ?? 0;
+
+  const insertStmt = db.prepare(`
+    INSERT INTO questions (
+      id, quiz_id, sort_order, question_text, option_a, option_b, option_c, option_d, correct_option, explanation, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const nowIso = new Date().toISOString();
+  let addedCount = 0;
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const b of items) {
+      const questionText = String(b.questionText || '').trim();
+      const optionA = String(b.optionA || '').trim();
+      const optionB = String(b.optionB || '').trim();
+      const optionC = String(b.optionC || '').trim();
+      const optionD = String(b.optionD || '').trim();
+      const correctOption = String(b.correctOption || '').toUpperCase();
+
+      const allowedOpts = ['A', 'B'];
+      if (optionC) allowedOpts.push('C');
+      if (optionD) allowedOpts.push('D');
+
+      if (!questionText || !optionA || !optionB || !allowedOpts.includes(correctOption)) {
+        continue;
+      }
+
+      maxOrder += 1;
+      addedCount += 1;
+      insertStmt.run(
+        `q-${crypto.randomUUID().slice(0, 8)}`,
+        quiz.id,
+        maxOrder,
+        questionText,
+        optionA,
+        optionB,
+        optionC,
+        optionD,
+        correctOption,
+        String(b.explanation || '').trim(),
+        nowIso
+      );
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+
+  const totalQuestions =
+    db.prepare('SELECT COUNT(*) AS count FROM questions WHERE quiz_id = ?').get(quiz.id)?.count ?? 0;
+
+  res.status(201).json({ ok: true, addedCount, totalQuestions });
 });
 
 app.put('/api/admin/questions/:qid', requireAdmin, (req, res) => {

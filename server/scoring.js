@@ -149,8 +149,25 @@ export function computeLeaderboard(quizId) {
     .all(quizId);
 
   const finished = participants.filter((p) => p.status === 'submitted' || p.status === 'timed_out');
-  const activeCount = participants.filter((p) => p.status === 'in_progress').length;
+  const inProgressRows = participants.filter((p) => p.status === 'in_progress');
+  const activeCount = inProgressRows.length;
   const registeredCount = participants.filter((p) => p.status === 'registered').length;
+
+  const ansCounts = db
+    .prepare('SELECT participant_id, COUNT(*) AS cnt FROM answers WHERE selected_option IS NOT NULL GROUP BY participant_id')
+    .all();
+  const ansCountMap = new Map(ansCounts.map((r) => [r.participant_id, r.cnt]));
+
+  const activeParticipants = inProgressRows
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      identifier: p.identifier,
+      startedAtMs: p.started_at_ms,
+      answeredCount: ansCountMap.get(p.id) ?? 0,
+      totalQuestions,
+    }))
+    .sort((a, b) => (a.startedAtMs || 0) - (b.startedAtMs || 0));
 
   finished.sort((a, b) => {
     if (b.correct_count !== a.correct_count) return b.correct_count - a.correct_count;
@@ -238,6 +255,7 @@ export function computeLeaderboard(quizId) {
     avgAccuracy,
     avgTimeMs,
     winner: ranked[0] || null,
+    activeParticipants,
     leaderboard: ranked,
   };
 }

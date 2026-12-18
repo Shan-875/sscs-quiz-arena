@@ -13,11 +13,20 @@ export async function apiRequest(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(apiUrl(path), {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      res = await fetch(apiUrl(path), {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+      if (![502, 503, 504].includes(res.status) || attempt === 1) break;
+    } catch (networkErr) {
+      if (attempt === 1) throw networkErr;
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
 
   const text = await res.text();
   let data = {};

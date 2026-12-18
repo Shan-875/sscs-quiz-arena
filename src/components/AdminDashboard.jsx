@@ -9,6 +9,7 @@ import {
   Edit3,
   ExternalLink,
   Eye,
+  FileUp,
   Flame,
   KeyRound,
   Layers,
@@ -27,8 +28,68 @@ import {
   XCircle,
 } from 'lucide-react';
 import { apiRequest, apiUrl } from '../utils/api';
-import { formatDateTime, formatDurationPrecise, formatSecondsHuman, toLocalDatetimeInput } from '../utils/format';
+import {
+  formatDateTime,
+  formatDurationPrecise,
+  formatMinutesAndSeconds,
+  formatMinutesDecimal,
+  formatSecondsHuman,
+  toLocalDatetimeInput,
+} from '../utils/format';
 import CircuitDiagram from './CircuitDiagram';
+
+function parseBulkQuestions(raw) {
+  const cleaned = String(raw || '')
+    .replace(/\[[^\]]+\]\s*\+?\d[\d\s-]+:\s*/g, '\n') // strip WhatsApp timestamps & phone prefixes
+    .replace(/\r/g, '');
+
+  // Split blocks before Q1. / Q2) / 1. / ---
+  const normalized = cleaned.replace(/(?:^|\n)\s*---\s*(?:\n|$)/g, '\n\n');
+  const rawBlocks = normalized
+    .split(/\n(?=(?:Q\s*\d+[.)]|\d+[.)])\s)/i)
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+  const results = [];
+  for (const block of rawBlocks) {
+    const ansMatch = block.match(/(?:Answer|Ans)\s*[:\-]\s*([A-D])\b/i);
+    if (!ansMatch) continue;
+    const correctOption = ansMatch[1].toUpperCase();
+
+    const beforeAns = block.slice(0, ansMatch.index).trim();
+    // Normalize inline options like "A) ... B) ... C) ... D) ..." onto separate markers
+    const optRegex = /(?:^|\s)([A-D])[.)]\s+/g;
+    const matches = [...beforeAns.matchAll(optRegex)];
+    if (matches.length < 2) continue;
+
+    const firstOptIdx = matches[0].index;
+    const questionText = beforeAns
+      .slice(0, firstOptIdx)
+      .replace(/^(?:Q\s*\d+[.)]\s*|\d+[.)]\s*)/i, '')
+      .trim();
+
+    const opts = { A: '', B: '', C: '', D: '' };
+    for (let i = 0; i < matches.length; i++) {
+      const letter = matches[i][1].toUpperCase();
+      const start = matches[i].index + matches[i][0].length;
+      const end = i + 1 < matches.length ? matches[i + 1].index : beforeAns.length;
+      opts[letter] = beforeAns.slice(start, end).trim();
+    }
+
+    if (questionText && opts.A && opts.B) {
+      results.push({
+        questionText,
+        optionA: opts.A,
+        optionB: opts.B,
+        optionC: opts.C,
+        optionD: opts.D,
+        correctOption,
+        explanation: '',
+      });
+    }
+  }
+  return results;
+}
 
 const EMPTY_QUESTION = {
   questionType: '4opt', // '4opt' | '2opt'
@@ -79,6 +140,9 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
   const [showQuestionModal, setShowQuestionModal] = useState(false);
   const [editingQuestionId, setEditingQuestionId] = useState(null);
   const [questionForm, setQuestionForm] = useState(EMPTY_QUESTION);
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [importingBulk, setImportingBulk] = useState(false);
 
   // Participant detail modal + filters
   const [participantFilter, setParticipantFilter] = useState('all');
@@ -325,6 +389,34 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
       onQuizzesChanged?.();
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  async function handleBulkImport(e) {
+    e.preventDefault();
+    if (!selectedQuizId) return;
+    const parsed = parseBulkQuestions(bulkText);
+    if (parsed.length === 0) {
+      setError('No valid questions detected. Make sure each question has options A–D and "Answer: X".');
+      return;
+    }
+    setError('');
+    setImportingBulk(true);
+    try {
+      const res = await apiRequest(`/api/admin/quizzes/${encodeURIComponent(selectedQuizId)}/questions/bulk`, {
+        method: 'POST',
+        token: adminToken,
+        body: { questions: parsed },
+      });
+      setShowBulkModal(false);
+      setBulkText('');
+      await loadQuizDetail(selectedQuizId);
+      onQuizzesChanged?.();
+      flash(`Imported ${res.addedCount} questions (Total: ${res.totalQuestions}).`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setImportingBulk(false);
     }
   }
 
@@ -698,14 +790,24 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                         Supports 2-option (0/1) and 4-option (A–D) questions &bull; +{quizDetail.quiz.marksPerCorrect} marks each.
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={openAddQuestion}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-500 sm:text-sm"
-                    >
-                      <Plus className="h-4 w-4" />
-                      <span>Add Question</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowBulkModal(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-3.5 py-2 text-xs font-bold text-indigo-600 hover:bg-indigo-500/20 dark:text-indigo-400 sm:text-sm"
+                      >
+                        <FileUp className="h-4 w-4" />
+                        <span>Bulk Import (WhatsApp/Text)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openAddQuestion}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-500 sm:text-sm"
+                      >
+                        <Plus className="h-4 w-4" />
+                        <span>Add Question</span>
+                      </button>
+                    </div>
                   </div>
 
                   {quizDetail.questions.length === 0 ? (
@@ -934,13 +1036,12 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                   </td>
                                   <td className="font-mono-tabular px-4 py-3">
                                     <div className="font-bold">
-                                      {liveTimeMs != null ? formatDurationPrecise(liveTimeMs) : '—'}
+                                      {liveTimeMs != null ? formatMinutesAndSeconds(liveTimeMs) : '—'}
                                     </div>
-                                    {p.avgTimePerQuestionMs != null && (
-                                      <div className="text-[11px] text-slate-400">
-                                        {formatDurationPrecise(p.avgTimePerQuestionMs)} / Q
-                                      </div>
-                                    )}
+                                    <div className="text-[11px] text-slate-400">
+                                      {liveTimeMs != null ? formatMinutesDecimal(liveTimeMs) : ''}
+                                      {p.avgTimePerQuestionMs != null ? ` • ${formatDurationPrecise(p.avgTimePerQuestionMs)}/Q` : ''}
+                                    </div>
                                   </td>
                                   <td className="px-4 py-3 text-[11px] text-slate-500 dark:text-slate-400">
                                     <div>Start: {p.startedAtMs ? formatDateTime(new Date(p.startedAtMs).toISOString()) : '—'}</div>
@@ -1438,7 +1539,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                     <div className="text-[11px] text-slate-500">Total Time</div>
                     <div className="font-mono-tabular mt-1 text-base font-bold text-indigo-600 dark:text-indigo-400">
                       {selectedParticipantDetail.participant.timeTakenMs != null
-                        ? formatDurationPrecise(selectedParticipantDetail.participant.timeTakenMs)
+                        ? `${formatMinutesAndSeconds(selectedParticipantDetail.participant.timeTakenMs)} (${formatMinutesDecimal(selectedParticipantDetail.participant.timeTakenMs)})`
                         : 'In Progress'}
                     </div>
                   </div>
@@ -1535,6 +1636,64 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* BULK IMPORT MODAL */}
+      {showBulkModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-extrabold">Bulk Import Questions (WhatsApp / Text)</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Paste multiple-choice questions directly from WhatsApp or documents (`Q1. ... A) ... B) ... C) ... D) ... Answer: B`).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBulkModal(false)}
+                className="rounded-lg p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleBulkImport} className="space-y-4">
+              <textarea
+                rows={12}
+                required
+                value={bulkText}
+                onChange={(e) => setBulkText(e.target.value)}
+                placeholder={'Q1. Example question?\nA) First option\nB) Second option\nC) Third option\nD) Fourth option\nAnswer: B) Second option'}
+                className="font-mono-tabular w-full rounded-2xl border border-slate-300 bg-slate-50 p-4 text-xs leading-relaxed dark:border-slate-700 dark:bg-slate-950"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                  Detected {parseBulkQuestions(bulkText).length} valid question(s) ready to import
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowBulkModal(false)}
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold dark:border-slate-700"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={importingBulk || parseBulkQuestions(bulkText).length === 0}
+                    className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white hover:bg-indigo-500 disabled:opacity-50"
+                  >
+                    {importingBulk
+                      ? 'Importing...'
+                      : `Import ${parseBulkQuestions(bulkText).length} Question(s)`}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

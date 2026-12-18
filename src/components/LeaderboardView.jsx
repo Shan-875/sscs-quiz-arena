@@ -15,7 +15,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { apiRequest, apiUrl } from '../utils/api';
-import { formatDurationPrecise } from '../utils/format';
+import { formatDurationPrecise, formatMinutesAndSeconds, formatMinutesDecimal } from '../utils/format';
 
 export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz, onJoinQuiz }) {
   const [board, setBoard] = useState(null);
@@ -23,8 +23,15 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
   const [sseConnected, setSseConnected] = useState(false);
   const [search, setSearch] = useState('');
   const [stageMode, setStageMode] = useState(false);
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  const [nowTick, setNowTick] = useState(Date.now());
 
   const activeQuizId = selectedQuizId || quizzes[0]?.id || null;
+
+  useEffect(() => {
+    const t = setInterval(() => setNowTick(Date.now()), 500);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     if (!activeQuizId) {
@@ -39,6 +46,7 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
       .then((data) => {
         if (active) {
           setBoard(data);
+          if (data?.serverNowMs) setClockOffsetMs(data.serverNowMs - Date.now());
           setLoading(false);
         }
       })
@@ -54,6 +62,7 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
       if (!active) return;
       try {
         const parsed = JSON.parse(evt.data);
+        if (parsed?.serverNowMs) setClockOffsetMs(parsed.serverNowMs - Date.now());
         setBoard((prev) => ({ ...(prev || {}), ...parsed }));
       } catch {
         // ignore malformed frame
@@ -201,11 +210,56 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
                 <Clock className="h-3.5 w-3.5 text-cyan-500" />
                 <span>Avg Time</span>
               </div>
-              <div className="font-mono-tabular mt-1 text-2xl font-extrabold">
-                {board.finishedCount ? formatDurationPrecise(board.avgTimeMs) : '—'}
+              <div className="font-mono-tabular mt-1 text-xl font-extrabold sm:text-2xl">
+                {board.finishedCount ? formatMinutesAndSeconds(board.avgTimeMs) : '—'}
               </div>
             </div>
           </div>
+
+          {/* Real-Time Active Participants Ticker */}
+          {board.activeParticipants && board.activeParticipants.length > 0 && (
+            <div
+              className={`rounded-3xl border p-5 shadow-sm ${
+                stageMode ? 'border-indigo-500/30 bg-slate-900' : 'border-indigo-500/25 bg-indigo-500/5 dark:bg-slate-900'
+              }`}
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-indigo-600 dark:text-indigo-400">
+                  <Radio className="h-4 w-4 animate-pulse" />
+                  <span>Live Participants Taking Exam Now ({board.activeParticipants.length})</span>
+                </div>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Server-synced live elapsed time</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {board.activeParticipants.map((ap) => {
+                  const elapsed = Math.max(0, nowTick + clockOffsetMs - (ap.startedAtMs || nowTick));
+                  return (
+                    <div
+                      key={ap.id}
+                      className={`flex items-center justify-between rounded-2xl border px-4 py-3 ${
+                        stageMode ? 'border-slate-800 bg-slate-950' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-bold">{ap.name}</div>
+                        <div className="font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
+                          {ap.answeredCount} / {ap.totalQuestions} answered
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-mono-tabular text-sm font-extrabold text-indigo-600 dark:text-indigo-400">
+                          {formatMinutesAndSeconds(elapsed)}
+                        </div>
+                        <div className="font-mono-tabular text-[11px] text-slate-400">
+                          {formatMinutesDecimal(elapsed)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Olympic Top 3 Podium */}
           {topThree.length > 0 && (
@@ -271,8 +325,11 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
                       </div>
                       <div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">Time</div>
-                        <div className="font-mono-tabular text-base font-extrabold">
-                          {formatDurationPrecise(entry.timeTakenMs)}
+                        <div className="font-mono-tabular text-sm font-extrabold">
+                          {formatMinutesAndSeconds(entry.timeTakenMs)}
+                        </div>
+                        <div className="font-mono-tabular text-[10px] text-slate-400">
+                          {formatMinutesDecimal(entry.timeTakenMs)}
                         </div>
                       </div>
                     </div>
@@ -380,8 +437,11 @@ export default function LeaderboardView({ quizzes, selectedQuizId, onSelectQuiz,
                         <td className="font-mono-tabular px-5 py-4 font-bold text-indigo-600 dark:text-indigo-400">
                           {row.totalScore}
                         </td>
-                        <td className="font-mono-tabular px-5 py-4 font-bold">
-                          {formatDurationPrecise(row.timeTakenMs)}
+                        <td className="font-mono-tabular px-5 py-4">
+                          <div className="font-bold">{formatMinutesAndSeconds(row.timeTakenMs)}</div>
+                          <div className="text-[11px] text-slate-400">
+                            {formatMinutesDecimal(row.timeTakenMs)} &bull; {formatDurationPrecise(row.timeTakenMs)}
+                          </div>
                         </td>
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-1.5 text-xs">

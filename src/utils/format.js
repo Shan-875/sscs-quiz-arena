@@ -21,6 +21,21 @@ export function formatDurationPrecise(ms) {
   return `${mins}m ${remSecs}s`;
 }
 
+export function formatMinutesAndSeconds(ms) {
+  if (ms === null || ms === undefined || Number.isNaN(ms)) return '—';
+  const safe = Math.max(0, ms);
+  const totalSeconds = Math.floor(safe / 1000);
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${mins} min ${String(secs).padStart(2, '0')} sec`;
+}
+
+export function formatMinutesDecimal(ms) {
+  if (ms === null || ms === undefined || Number.isNaN(ms)) return '';
+  const mins = Math.max(0, ms) / 60000;
+  return `${mins.toFixed(2)} min`;
+}
+
 export function formatSecondsHuman(seconds) {
   if (!seconds) return '0s';
   if (seconds < 60) return `${seconds}s`;

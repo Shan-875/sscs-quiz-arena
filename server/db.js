@@ -472,9 +472,96 @@ const LOGIC_CIRCUIT_QUESTIONS = [
   },
 ];
 
+const TECH_QUIZ_QUESTIONS = [
+  {
+    q: 'Von Neumann architecture uses:',
+    a: 'Separate memory for data and instructions',
+    b: 'Shared memory for data and instructions',
+    c: 'Separate processors for data and instructions',
+    d: 'Multiple memories for instruction storage',
+    correct: 'B',
+    exp: 'Von Neumann architecture stores both program instructions and data in a single shared memory.',
+  },
+  {
+    q: 'A very simple biasing method for a D-MOSFET is called:',
+    a: 'Voltage-divider biasing',
+    b: 'Self-biasing',
+    c: 'Zero biasing',
+    d: 'Fixed biasing',
+    correct: 'C',
+    exp: 'Because a D-MOSFET can conduct at V_GS = 0 V, zero biasing is the simplest biasing method.',
+  },
+  {
+    q: 'What are the two types of Bipolar Junction Transistors (BJTs)?',
+    a: 'N-channel and P-channel',
+    b: 'Enhancement and Depletion',
+    c: 'NPN and PNP',
+    d: 'JFET and MOSFET',
+    correct: 'C',
+    exp: 'BJTs are fabricated in two complementary polarity types: NPN and PNP.',
+  },
+  {
+    q: 'A Mod-10 counter is also commonly known as a:',
+    a: 'Binary counter',
+    b: 'Decade counter',
+    c: 'Ring counter',
+    d: 'Johnson counter',
+    correct: 'B',
+    exp: 'A Mod-10 counter counts 10 states (0 to 9) and is called a decade counter.',
+  },
+  {
+    q: 'Which component of a computer performs arithmetic and logical operations?',
+    a: 'Control Unit',
+    b: 'Arithmetic Logic Unit (ALU)',
+    c: 'Memory Unit',
+    d: 'Input Unit',
+    correct: 'B',
+    exp: 'The Arithmetic Logic Unit (ALU) executes arithmetic and bitwise/logical operations inside the CPU.',
+  },
+  {
+    q: 'In a D-MOSFET, what happens when the gate-to-source voltage is zero?',
+    a: 'The drain current is always zero',
+    b: 'The channel is completely depleted',
+    c: 'A drain current can flow',
+    d: 'The gate-source junction becomes forward biased',
+    correct: 'C',
+    exp: 'A depletion-mode MOSFET is normally ON at V_GS = 0 V, allowing drain current (I_DSS) to flow.',
+  },
+  {
+    q: 'In a common-emitter BJT configuration, which terminal is common to both the input and output circuits?',
+    a: 'Collector',
+    b: 'Base',
+    c: 'Emitter',
+    d: 'Substrate',
+    correct: 'C',
+    exp: 'In the common-emitter (CE) configuration, the emitter terminal is shared by input and output loops.',
+  },
+  {
+    q: 'A 4-bit binary counter is designed as a Mod-10 counter. How many unused states are present in its 4-bit counting sequence?',
+    a: '4',
+    b: '6',
+    c: '8',
+    d: '10',
+    correct: 'B',
+    exp: 'A 4-bit counter has 2^4 = 16 possible states; using 10 states leaves 16 - 10 = 6 unused states.',
+  },
+  {
+    q: 'A circuit contains three independent voltage sources. To calculate the contribution of one source using the superposition theorem, how should the other two ideal voltage sources be treated?',
+    a: 'Replace them with open circuits',
+    b: 'Replace them with short circuits',
+    c: 'Replace them with their maximum voltage values',
+    d: 'Keep both sources active',
+    correct: 'B',
+    exp: 'By the superposition theorem, deactivated ideal independent voltage sources are replaced by short circuits (0 V).',
+  },
+];
+
 export function seedIfEmpty() {
-  const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const newerIso = new Date(nowMs + 1000).toISOString();
   const logicQuizId = 'quiz-logic-circuit-30';
+  const techQuizId = 'quiz-sscs-tech-45';
 
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -527,6 +614,46 @@ export function seedIfEmpty() {
       `);
       LOGIC_CIRCUIT_QUESTIONS.forEach((item, idx) => {
         updateQ.run(item.q, item.exp, JSON.stringify(item.spec), `lc-${idx + 1}`);
+      });
+    }
+
+    const existingTech = db.prepare('SELECT id FROM quizzes WHERE id = ?').get(techQuizId);
+    if (!existingTech) {
+      db.prepare(`
+        INSERT INTO quizzes (
+          id, code, title, description, instructions, timer_mode, time_limit_seconds,
+          marks_per_correct, negative_marks, display_mode, starts_at, ends_at, status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 'stopwatch', 0, 1, 0, 'single', NULL, NULL, 'published', ?, ?)
+      `).run(
+        techQuizId,
+        'SSCS-TECH',
+        'SSCS Electronics & Computer Architecture Quiz',
+        'Timed competition on Computer Architecture, MOSFET/BJT Electronics, Digital Counters, and Circuit Theorems. Highest accuracy in the least completion time wins!',
+        '1. Full Name and Phone Number are mandatory to register.\n2. No fixed cutoff timer: your live stopwatch starts when you click "Start Exam Now" and records your exact minutes & seconds.\n3. Winner Rule: Highest correct answers wins first; ties are broken by the fastest completion time.',
+        newerIso,
+        newerIso
+      );
+
+      const insertTechQ = db.prepare(`
+        INSERT INTO questions (
+          id, quiz_id, sort_order, question_text, option_a, option_b, option_c, option_d, correct_option, explanation, circuit_spec, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+      `);
+
+      TECH_QUIZ_QUESTIONS.forEach((item, idx) => {
+        insertTechQ.run(
+          `tq-${idx + 1}`,
+          techQuizId,
+          idx + 1,
+          item.q,
+          item.a,
+          item.b,
+          item.c,
+          item.d,
+          item.correct,
+          item.exp,
+          newerIso
+        );
       });
     }
 

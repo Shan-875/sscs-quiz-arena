@@ -58,10 +58,14 @@ try {
     assert.ok(html.includes('SSCS Quiz Arena'));
   }
 
-  console.log('2. Seeded 30-circuit Logic Challenge (Only 30 circuits + SVG specs) check...');
+  console.log('2. Seeded quizzes (SSCS-TECH 9Qs & LOGIC-30 30Qs) check...');
   const listRes = await req('/api/quizzes');
   assert.equal(listRes.status, 200);
-  assert.equal(listRes.data.quizzes.length, 1);
+  assert.equal(listRes.data.quizzes.length, 2);
+  const techLookup = await req('/api/quizzes/code/SSCS-TECH');
+  assert.equal(techLookup.status, 200);
+  assert.equal(techLookup.data.quiz.questionCount, 9);
+  assert.equal(techLookup.data.quiz.timerMode, 'stopwatch');
   const logicLookup = await req('/api/quizzes/code/LOGIC-30');
   assert.equal(logicLookup.status, 200);
   assert.equal(logicLookup.data.quiz.questionCount, 30);
@@ -125,13 +129,44 @@ try {
   });
   assert.equal(q2.status, 201);
 
-  console.log('4. Stopwatch race: Slower vs Faster participant...');
+  const bulkRes = await req(`/api/admin/quizzes/${testQuizId}/questions/bulk`, {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      questions: [
+        {
+          questionText: 'Bulk check Q?',
+          optionA: 'Opt A',
+          optionB: 'Opt B',
+          optionC: 'Opt C',
+          optionD: 'Opt D',
+          correctOption: 'C',
+        },
+      ],
+    },
+  });
+  assert.equal(bulkRes.status, 201);
+  assert.equal(bulkRes.data.addedCount, 1);
+
+  console.log('4. Mandatory phone check & stopwatch race (Slower vs Faster)...');
+  const missingPhone = await req(`/api/quizzes/${testQuizId}/register`, {
+    method: 'POST',
+    body: { name: 'No Phone User' },
+  });
+  assert.equal(missingPhone.status, 400);
+
   const regSlow = await req(`/api/quizzes/${testQuizId}/register`, {
     method: 'POST',
-    body: { name: 'Slower Runner' },
+    body: { name: 'Slower Runner', phone: '9876543210' },
   });
+  assert.equal(regSlow.status, 201);
   const slowToken = regSlow.data.participant.sessionToken;
   await req(`/api/attempts/${slowToken}/start`, { method: 'POST' });
+
+  const liveBoardDuring = await req(`/api/quizzes/${testQuizId}/leaderboard`);
+  assert.equal(liveBoardDuring.data.activeParticipants.length, 1);
+  assert.equal(liveBoardDuring.data.activeParticipants[0].name, 'Slower Runner');
+
   await sleep(650);
   await req(`/api/attempts/${slowToken}/answer`, {
     method: 'PUT',
@@ -145,16 +180,17 @@ try {
   assert.equal(submitSlow.status, 200);
   assert.equal(submitSlow.data.participant.correctCount, 2);
 
-  // Register Fast Winner with contact + department and inspect admin detailed report
+  // Register Fast Winner with mandatory phone + department and inspect admin detailed report
   const regFast = await req(`/api/quizzes/${testQuizId}/register`, {
     method: 'POST',
     body: {
       name: 'Fast Winner',
       identifier: 'CS-01',
-      contact: 'fast@example.com',
+      phone: '+91 96330 72694',
       department: 'CSE',
     },
   });
+  assert.equal(regFast.status, 201);
   const fastId = regFast.data.participant.id;
   const fastToken = regFast.data.participant.sessionToken;
   await req(`/api/attempts/${fastToken}/start`, { method: 'POST' });
@@ -173,9 +209,9 @@ try {
 
   const detailRes = await req(`/api/admin/participants/${fastId}`, { token: adminToken });
   assert.equal(detailRes.status, 200);
-  assert.equal(detailRes.data.participant.contact, 'fast@example.com');
+  assert.equal(detailRes.data.participant.contact, '+91 96330 72694');
   assert.equal(detailRes.data.participant.department, 'CSE');
-  assert.equal(detailRes.data.questionDetails.length, 2);
+  assert.equal(detailRes.data.questionDetails.length, 3);
   assert.ok(detailRes.data.questionDetails[0].elapsedFromStartMs >= 0);
 
   // Anti-tamper check after submission
@@ -201,7 +237,7 @@ try {
   });
   const regTimeout = await req(`/api/quizzes/${testQuizId}/register`, {
     method: 'POST',
-    body: { name: 'Timeout Test' },
+    body: { name: 'Timeout Test', phone: '9123456789' },
   });
   const toToken = regTimeout.data.participant.sessionToken;
   await req(`/api/attempts/${toToken}/start`, { method: 'POST' });
