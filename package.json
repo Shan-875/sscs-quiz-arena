@@ -14,13 +14,21 @@
     "start": "node server/index.js",
     "test": "node scripts/verify_e2e.mjs"
   },
-  "keywords": ["quiz", "competition", "timer", "leaderboard", "sqlite", "react"],
+  "keywords": [
+    "quiz",
+    "competition",
+    "timer",
+    "leaderboard",
+    "sqlite",
+    "react"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "lucide-react": "^0.511.0",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

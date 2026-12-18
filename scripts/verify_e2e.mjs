@@ -183,6 +183,7 @@ try {
       name: 'Fast Winner',
       identifier: 'CS-01',
       phone: '+91 96330 72694',
+      email: 'winner@sscs.edu',
       department: 'CSE',
     },
   });
@@ -206,9 +207,19 @@ try {
   const detailRes = await req(`/api/admin/participants/${fastId}`, { token: adminToken });
   assert.equal(detailRes.status, 200);
   assert.equal(detailRes.data.participant.contact, '+91 96330 72694');
+  assert.equal(detailRes.data.participant.email, 'winner@sscs.edu');
   assert.equal(detailRes.data.participant.department, 'CSE');
+  assert.ok(detailRes.data.participant.deviceInfo !== undefined);
   assert.equal(detailRes.data.questionDetails.length, 3);
   assert.ok(detailRes.data.questionDetails[0].elapsedFromStartMs >= 0);
+
+  const adminQuizRes = await req(`/api/admin/quizzes/${testQuizId}`, { token: adminToken });
+  assert.equal(adminQuizRes.status, 200);
+  const fastAdminRow = adminQuizRes.data.participants.find((p) => p.id === fastId);
+  assert.ok(fastAdminRow);
+  assert.equal(fastAdminRow.email, 'winner@sscs.edu');
+  assert.equal(fastAdminRow.contact, '+91 96330 72694');
+  assert.ok(Date.parse(fastAdminRow.registeredAt) > 0);
 
   // Anti-tamper check after submission
   const tamper = await req(`/api/attempts/${fastToken}/answer`, {

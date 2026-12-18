@@ -59,6 +59,7 @@ export default function ParticipantArena({
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [contact, setContact] = useState('');
+  const [email, setEmail] = useState('');
   const [department, setDepartment] = useState('');
   const [submittingReg, setSubmittingReg] = useState(false);
 
@@ -227,6 +228,7 @@ export default function ParticipantArena({
           identifier: identifier.trim(),
           phone: contact.trim(),
           contact: contact.trim(),
+          email: email.trim(),
           department: department.trim(),
         },
       });
@@ -305,6 +307,7 @@ export default function ParticipantArena({
     setName('');
     setIdentifier('');
     setContact('');
+    setEmail('');
     setDepartment('');
     setFlagged({});
     setCurrentIdx(0);
@@ -434,7 +437,20 @@ export default function ParticipantArena({
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Email <span className="text-xs font-normal text-slate-400">(optional)</span>
+                  </label>
+                  <input
+                    type="email"
+                    maxLength={120}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="e.g. alex@college.edu"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
+                </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
                     Roll No / ID <span className="text-xs font-normal text-slate-400">(optional)</span>

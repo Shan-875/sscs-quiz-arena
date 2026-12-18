@@ -16,19 +16,23 @@ export function removeLeaderboardSubscriber(quizId, res) {
   if (set.size === 0) subscribers.delete(quizId);
 }
 
-export function broadcastLeaderboard(quizId) {
+export async function broadcastLeaderboard(quizId) {
   const set = subscribers.get(quizId);
   if (!set || set.size === 0) return;
 
-  const payload = computeLeaderboard(quizId);
-  if (!payload) return;
+  try {
+    const payload = await computeLeaderboard(quizId);
+    if (!payload) return;
 
-  const data = `event: leaderboard\ndata: ${JSON.stringify(payload)}\n\n`;
-  for (const res of set) {
-    try {
-      res.write(data);
-    } catch {
-      set.delete(res);
+    const data = `event: leaderboard\ndata: ${JSON.stringify(payload)}\n\n`;
+    for (const res of set) {
+      try {
+        res.write(data);
+      } catch {
+        set.delete(res);
+      }
     }
+  } catch (err) {
+    console.error('SSE broadcast error:', err);
   }
 }

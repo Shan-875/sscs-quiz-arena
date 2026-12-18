@@ -1,110 +1,239 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import pg from 'pg';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+const { Pool, types } = pg;
+
+// Parse PostgreSQL BIGINT (OID 20) as JavaScript Number (safe for epoch ms & counts)
+types.setTypeParser(20, (val) => (val === null ? null : Number(val)));
+
+const DATABASE_URL = process.env.DATABASE_URL || '';
+export const isPostgres = Boolean(DATABASE_URL);
+
+let sqliteDb = null;
+let pgPool = null;
+
+function convertPlaceholders(sql) {
+  let idx = 0;
+  let inSingle = false;
+  let out = '';
+  for (let i = 0; i < sql.length; i++) {
+    const ch = sql[i];
+    if (ch === "'") {
+      if (inSingle && sql[i + 1] === "'") {
+        out += "''";
+        i++;
+        continue;
+      }
+      inSingle = !inSingle;
+      out += ch;
+    } else if (ch === '?' && !inSingle) {
+      idx += 1;
+      out += `$${idx}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
 }
 
-const DB_PATH = path.join(DATA_DIR, 'quiz_arena.db');
-export const db = new DatabaseSync(DB_PATH);
-
-db.exec(`
-  PRAGMA foreign_keys = ON;
-  PRAGMA journal_mode = WAL;
-
-  CREATE TABLE IF NOT EXISTS quizzes (
-    id TEXT PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    title TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    instructions TEXT NOT NULL DEFAULT '',
-    timer_mode TEXT NOT NULL DEFAULT 'stopwatch' CHECK (timer_mode IN ('stopwatch', 'countdown')),
-    time_limit_seconds INTEGER NOT NULL DEFAULT 0,
-    marks_per_correct REAL NOT NULL DEFAULT 1,
-    negative_marks REAL NOT NULL DEFAULT 0,
-    display_mode TEXT NOT NULL DEFAULT 'single' CHECK (display_mode IN ('single', 'all')),
-    starts_at TEXT,
-    ends_at TEXT,
-    status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published', 'archived')),
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS questions (
-    id TEXT PRIMARY KEY,
-    quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
-    sort_order INTEGER NOT NULL DEFAULT 0,
-    question_text TEXT NOT NULL,
-    option_a TEXT NOT NULL,
-    option_b TEXT NOT NULL,
-    option_c TEXT NOT NULL DEFAULT '',
-    option_d TEXT NOT NULL DEFAULT '',
-    correct_option TEXT NOT NULL CHECK (correct_option IN ('A', 'B', 'C', 'D')),
-    explanation TEXT NOT NULL DEFAULT '',
-    circuit_spec TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_questions_quiz ON questions(quiz_id, sort_order);
-
-  CREATE TABLE IF NOT EXISTS participants (
-    id TEXT PRIMARY KEY,
-    quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    identifier TEXT NOT NULL DEFAULT '',
-    contact TEXT NOT NULL DEFAULT '',
-    department TEXT NOT NULL DEFAULT '',
-    session_token TEXT NOT NULL UNIQUE,
-    status TEXT NOT NULL DEFAULT 'registered' CHECK (status IN ('registered', 'in_progress', 'submitted', 'timed_out')),
-    registered_at TEXT NOT NULL,
-    started_at_ms INTEGER,
-    deadline_at_ms INTEGER,
-    submitted_at_ms INTEGER,
-    time_taken_ms INTEGER,
-    correct_count INTEGER NOT NULL DEFAULT 0,
-    wrong_count INTEGER NOT NULL DEFAULT 0,
-    unanswered_count INTEGER NOT NULL DEFAULT 0,
-    total_score REAL NOT NULL DEFAULT 0,
-    max_possible_score REAL NOT NULL DEFAULT 0,
-    best_streak INTEGER NOT NULL DEFAULT 0,
-    tab_switch_count INTEGER NOT NULL DEFAULT 0
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_participants_quiz ON participants(quiz_id, status);
-  CREATE INDEX IF NOT EXISTS idx_participants_token ON participants(session_token);
-
-  CREATE TABLE IF NOT EXISTS answers (
-    id TEXT PRIMARY KEY,
-    participant_id TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
-    question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
-    selected_option TEXT CHECK (selected_option IN ('A', 'B', 'C', 'D') OR selected_option IS NULL),
-    is_correct INTEGER NOT NULL DEFAULT 0,
-    answered_at_ms INTEGER NOT NULL,
-    UNIQUE(participant_id, question_id)
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_answers_participant ON answers(participant_id);
-`);
-
-// Safe migrations for existing DB files
-const quizCols = db.prepare('PRAGMA table_info(quizzes)').all();
-if (!quizCols.some((c) => c.name === 'timer_mode')) {
-  db.exec("ALTER TABLE quizzes ADD COLUMN timer_mode TEXT NOT NULL DEFAULT 'countdown'");
+if (isPostgres) {
+  const isLocal = DATABASE_URL.includes('localhost') || DATABASE_URL.includes('127.0.0.1');
+  pgPool = new Pool({
+    connectionString: DATABASE_URL,
+    ssl: isLocal ? false : { rejectUnauthorized: false },
+  });
+} else {
+  const DATA_DIR = path.resolve(process.cwd(), 'data');
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  const DB_PATH = path.join(DATA_DIR, 'quiz_arena.db');
+  sqliteDb = new DatabaseSync(DB_PATH);
 }
 
-const questionCols = db.prepare('PRAGMA table_info(questions)').all();
-if (!questionCols.some((c) => c.name === 'circuit_spec')) {
-  db.exec("ALTER TABLE questions ADD COLUMN circuit_spec TEXT NOT NULL DEFAULT ''");
+export async function dbGet(sql, params = []) {
+  if (isPostgres) {
+    const res = await pgPool.query(convertPlaceholders(sql), params);
+    return res.rows[0] || null;
+  }
+  return sqliteDb.prepare(sql).get(...params) || null;
 }
 
-const participantCols = db.prepare('PRAGMA table_info(participants)').all();
-if (!participantCols.some((c) => c.name === 'contact')) {
-  db.exec("ALTER TABLE participants ADD COLUMN contact TEXT NOT NULL DEFAULT ''");
+export async function dbAll(sql, params = []) {
+  if (isPostgres) {
+    const res = await pgPool.query(convertPlaceholders(sql), params);
+    return res.rows;
+  }
+  return sqliteDb.prepare(sql).all(...params);
 }
-if (!participantCols.some((c) => c.name === 'department')) {
-  db.exec("ALTER TABLE participants ADD COLUMN department TEXT NOT NULL DEFAULT ''");
+
+export async function dbRun(sql, params = []) {
+  if (isPostgres) {
+    const res = await pgPool.query(convertPlaceholders(sql), params);
+    return { changes: res.rowCount ?? 0 };
+  }
+  const res = sqliteDb.prepare(sql).run(...params);
+  return { changes: res.changes ?? 0 };
+}
+
+export async function withTransaction(fn) {
+  if (isPostgres) {
+    const client = await pgPool.connect();
+    try {
+      await client.query('BEGIN');
+      const tx = {
+        get: async (sql, params = []) => {
+          const res = await client.query(convertPlaceholders(sql), params);
+          return res.rows[0] || null;
+        },
+        all: async (sql, params = []) => {
+          const res = await client.query(convertPlaceholders(sql), params);
+          return res.rows;
+        },
+        run: async (sql, params = []) => {
+          const res = await client.query(convertPlaceholders(sql), params);
+          return { changes: res.rowCount ?? 0 };
+        },
+      };
+      const result = await fn(tx);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  } else {
+    sqliteDb.exec('BEGIN IMMEDIATE');
+    try {
+      const tx = {
+        get: async (sql, params = []) => sqliteDb.prepare(sql).get(...params) || null,
+        all: async (sql, params = []) => sqliteDb.prepare(sql).all(...params),
+        run: async (sql, params = []) => {
+          const res = sqliteDb.prepare(sql).run(...params);
+          return { changes: res.changes ?? 0 };
+        },
+      };
+      const result = await fn(tx);
+      sqliteDb.exec('COMMIT');
+      return result;
+    } catch (err) {
+      sqliteDb.exec('ROLLBACK');
+      throw err;
+    }
+  }
+}
+
+export async function initDb() {
+  const schemaStatements = [
+    `CREATE TABLE IF NOT EXISTS quizzes (
+      id TEXT PRIMARY KEY,
+      code TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      instructions TEXT NOT NULL DEFAULT '',
+      timer_mode TEXT NOT NULL DEFAULT 'stopwatch' CHECK (timer_mode IN ('stopwatch', 'countdown')),
+      time_limit_seconds INTEGER NOT NULL DEFAULT 0,
+      marks_per_correct DOUBLE PRECISION NOT NULL DEFAULT 1,
+      negative_marks DOUBLE PRECISION NOT NULL DEFAULT 0,
+      display_mode TEXT NOT NULL DEFAULT 'single' CHECK (display_mode IN ('single', 'all')),
+      starts_at TEXT,
+      ends_at TEXT,
+      status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published', 'archived')),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS questions (
+      id TEXT PRIMARY KEY,
+      quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      question_text TEXT NOT NULL,
+      option_a TEXT NOT NULL,
+      option_b TEXT NOT NULL,
+      option_c TEXT NOT NULL DEFAULT '',
+      option_d TEXT NOT NULL DEFAULT '',
+      correct_option TEXT NOT NULL CHECK (correct_option IN ('A', 'B', 'C', 'D')),
+      explanation TEXT NOT NULL DEFAULT '',
+      circuit_spec TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_questions_quiz ON questions(quiz_id, sort_order)`,
+    `CREATE TABLE IF NOT EXISTS participants (
+      id TEXT PRIMARY KEY,
+      quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      identifier TEXT NOT NULL DEFAULT '',
+      contact TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      department TEXT NOT NULL DEFAULT '',
+      device_info TEXT NOT NULL DEFAULT '',
+      session_token TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'registered' CHECK (status IN ('registered', 'in_progress', 'submitted', 'timed_out')),
+      registered_at TEXT NOT NULL,
+      started_at_ms BIGINT,
+      deadline_at_ms BIGINT,
+      submitted_at_ms BIGINT,
+      time_taken_ms BIGINT,
+      correct_count INTEGER NOT NULL DEFAULT 0,
+      wrong_count INTEGER NOT NULL DEFAULT 0,
+      unanswered_count INTEGER NOT NULL DEFAULT 0,
+      total_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      max_possible_score DOUBLE PRECISION NOT NULL DEFAULT 0,
+      best_streak INTEGER NOT NULL DEFAULT 0,
+      tab_switch_count INTEGER NOT NULL DEFAULT 0
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_participants_quiz ON participants(quiz_id, status)`,
+    `CREATE INDEX IF NOT EXISTS idx_participants_token ON participants(session_token)`,
+    `CREATE TABLE IF NOT EXISTS answers (
+      id TEXT PRIMARY KEY,
+      participant_id TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+      question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+      selected_option TEXT CHECK (selected_option IN ('A', 'B', 'C', 'D') OR selected_option IS NULL),
+      is_correct INTEGER NOT NULL DEFAULT 0,
+      answered_at_ms BIGINT NOT NULL,
+      UNIQUE(participant_id, question_id)
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_answers_participant ON answers(participant_id)`,
+  ];
+
+  if (isPostgres) {
+    for (const stmt of schemaStatements) {
+      await pgPool.query(stmt);
+    }
+    await pgPool.query("ALTER TABLE participants ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT ''");
+    await pgPool.query("ALTER TABLE participants ADD COLUMN IF NOT EXISTS device_info TEXT NOT NULL DEFAULT ''");
+  } else {
+    sqliteDb.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+    for (const stmt of schemaStatements) {
+      sqliteDb.exec(stmt);
+    }
+    const quizCols = sqliteDb.prepare('PRAGMA table_info(quizzes)').all();
+    if (!quizCols.some((c) => c.name === 'timer_mode')) {
+      sqliteDb.exec("ALTER TABLE quizzes ADD COLUMN timer_mode TEXT NOT NULL DEFAULT 'countdown'");
+    }
+    const questionCols = sqliteDb.prepare('PRAGMA table_info(questions)').all();
+    if (!questionCols.some((c) => c.name === 'circuit_spec')) {
+      sqliteDb.exec("ALTER TABLE questions ADD COLUMN circuit_spec TEXT NOT NULL DEFAULT ''");
+    }
+    const participantCols = sqliteDb.prepare('PRAGMA table_info(participants)').all();
+    if (!participantCols.some((c) => c.name === 'contact')) {
+      sqliteDb.exec("ALTER TABLE participants ADD COLUMN contact TEXT NOT NULL DEFAULT ''");
+    }
+    if (!participantCols.some((c) => c.name === 'email')) {
+      sqliteDb.exec("ALTER TABLE participants ADD COLUMN email TEXT NOT NULL DEFAULT ''");
+    }
+    if (!participantCols.some((c) => c.name === 'department')) {
+      sqliteDb.exec("ALTER TABLE participants ADD COLUMN department TEXT NOT NULL DEFAULT ''");
+    }
+    if (!participantCols.some((c) => c.name === 'device_info')) {
+      sqliteDb.exec("ALTER TABLE participants ADD COLUMN device_info TEXT NOT NULL DEFAULT ''");
+    }
+  }
+
+  await seedIfEmpty();
 }
 
 const LOGIC_CIRCUIT_QUESTIONS = [
@@ -610,44 +739,44 @@ const EXTRA_15_QUESTIONS = [
   },
 ];
 
-export function seedIfEmpty() {
+export async function seedIfEmpty() {
   const nowIso = new Date().toISOString();
   const mainQuizId = 'quiz-logic-circuit-30';
 
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    // Keep only ONE unified 45-question exam (30 Logic Circuits + 15 Electronics & Architecture)
-    db.prepare("DELETE FROM quizzes WHERE id IN ('quiz-sscs-2026', 'quiz-speed-sprint', 'quiz-sscs-tech-45')").run();
+  await withTransaction(async (tx) => {
+    await tx.run("DELETE FROM quizzes WHERE id IN ('quiz-sscs-2026', 'quiz-speed-sprint', 'quiz-sscs-tech-45')");
 
-    const existingMain = db.prepare('SELECT id FROM quizzes WHERE id = ?').get(mainQuizId);
+    const existingMain = await tx.get('SELECT id FROM quizzes WHERE id = ?', [mainQuizId]);
     if (!existingMain) {
-      db.prepare(`
-        INSERT INTO quizzes (
+      await tx.run(
+        `INSERT INTO quizzes (
           id, code, title, description, instructions, timer_mode, time_limit_seconds,
           marks_per_correct, negative_marks, display_mode, starts_at, ends_at, status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, 'stopwatch', 0, 1, 0, 'single', NULL, NULL, 'published', ?, ?)
-      `).run(
-        mainQuizId,
-        'SSCS-45',
-        'SSCS Tech & Logic Championship (45 Questions)',
-        'Complete 45-question competition combining 30 visual Logic Gate Circuits and 15 Computer Architecture, MOSFET/BJT, Flip-Flop & Circuit Theorem MCQs. Highest accuracy in the least completion time wins!',
-        '1. Full Name and Phone Number are mandatory to register.\n2. Total 45 Questions (30 Digital Logic Circuits + 15 Electronics & Computer Architecture MCQs).\n3. No fixed cutoff timer: a real-time server stopwatch starts when you click "Start Exam Now" and records the exact minutes and seconds you take.\n4. Winner Rule: Highest correct answers wins first; ties are broken by the fastest completion time.',
-        nowIso,
-        nowIso
+        ) VALUES (?, ?, ?, ?, ?, 'stopwatch', 0, 1, 0, 'single', NULL, NULL, 'published', ?, ?)`,
+        [
+          mainQuizId,
+          'SSCS-45',
+          'SSCS Tech & Logic Championship (45 Questions)',
+          'Complete 45-question competition combining 30 visual Logic Gate Circuits and 15 Computer Architecture, MOSFET/BJT, Flip-Flop & Circuit Theorem MCQs. Highest accuracy in the least completion time wins!',
+          '1. Full Name and Phone Number are mandatory to register.\n2. Total 45 Questions (30 Digital Logic Circuits + 15 Electronics & Computer Architecture MCQs).\n3. No fixed cutoff timer: a real-time server stopwatch starts when you click "Start Exam Now" and records the exact minutes and seconds you take.\n4. Winner Rule: Highest correct answers wins first; ties are broken by the fastest completion time.',
+          nowIso,
+          nowIso,
+        ]
       );
     } else {
-      db.prepare(`
-        UPDATE quizzes
-        SET code = 'SSCS-45',
-            title = 'SSCS Tech & Logic Championship (45 Questions)',
-            description = 'Complete 45-question competition combining 30 visual Logic Gate Circuits and 15 Computer Architecture, MOSFET/BJT, Flip-Flop & Circuit Theorem MCQs. Highest accuracy in the least completion time wins!',
-            instructions = '1. Full Name and Phone Number are mandatory to register.\n2. Total 45 Questions (30 Digital Logic Circuits + 15 Electronics & Computer Architecture MCQs).\n3. No fixed cutoff timer: a real-time server stopwatch starts when you click "Start Exam Now" and records the exact minutes and seconds you take.\n4. Winner Rule: Highest correct answers wins first; ties are broken by the fastest completion time.',
-            updated_at = ?
-        WHERE id = ?
-      `).run(nowIso, mainQuizId);
+      await tx.run(
+        `UPDATE quizzes
+         SET code = 'SSCS-45',
+             title = 'SSCS Tech & Logic Championship (45 Questions)',
+             description = 'Complete 45-question competition combining 30 visual Logic Gate Circuits and 15 Computer Architecture, MOSFET/BJT, Flip-Flop & Circuit Theorem MCQs. Highest accuracy in the least completion time wins!',
+             instructions = '1. Full Name and Phone Number are mandatory to register.\n2. Total 45 Questions (30 Digital Logic Circuits + 15 Electronics & Computer Architecture MCQs).\n3. No fixed cutoff timer: a real-time server stopwatch starts when you click "Start Exam Now" and records the exact minutes and seconds you take.\n4. Winner Rule: Highest correct answers wins first; ties are broken by the fastest completion time.',
+             updated_at = ?
+         WHERE id = ?`,
+        [nowIso, mainQuizId]
+      );
     }
 
-    const upsertQ = db.prepare(`
+    const upsertSql = `
       INSERT INTO questions (
         id, quiz_id, sort_order, question_text, option_a, option_b, option_c, option_d, correct_option, explanation, circuit_spec, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -662,11 +791,11 @@ export function seedIfEmpty() {
         correct_option = excluded.correct_option,
         explanation = excluded.explanation,
         circuit_spec = excluded.circuit_spec
-    `);
+    `;
 
-    // Questions 1..30: Visual Logic Circuits
-    LOGIC_CIRCUIT_QUESTIONS.forEach((item, idx) => {
-      upsertQ.run(
+    for (let idx = 0; idx < LOGIC_CIRCUIT_QUESTIONS.length; idx++) {
+      const item = LOGIC_CIRCUIT_QUESTIONS[idx];
+      await tx.run(upsertSql, [
         `lc-${idx + 1}`,
         mainQuizId,
         idx + 1,
@@ -678,13 +807,13 @@ export function seedIfEmpty() {
         item.correct,
         item.exp,
         JSON.stringify(item.spec),
-        nowIso
-      );
-    });
+        nowIso,
+      ]);
+    }
 
-    // Questions 31..45: 15 Electronics & Computer Architecture MCQs
-    EXTRA_15_QUESTIONS.forEach((item, idx) => {
-      upsertQ.run(
+    for (let idx = 0; idx < EXTRA_15_QUESTIONS.length; idx++) {
+      const item = EXTRA_15_QUESTIONS[idx];
+      await tx.run(upsertSql, [
         `eq-${idx + 1}`,
         mainQuizId,
         30 + idx + 1,
@@ -696,13 +825,8 @@ export function seedIfEmpty() {
         item.correct,
         item.exp,
         '',
-        nowIso
-      );
-    });
-
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+        nowIso,
+      ]);
+    }
+  });
 }

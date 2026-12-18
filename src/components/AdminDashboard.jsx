@@ -890,7 +890,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                   if (participantFilter !== 'all' && p.status !== participantFilter) return false;
                   if (participantSearch.trim()) {
                     const needle = participantSearch.trim().toLowerCase();
-                    const hay = `${p.name} ${p.identifier} ${p.contact} ${p.department}`.toLowerCase();
+                    const hay = `${p.name} ${p.identifier} ${p.contact} ${p.email || ''} ${p.department} ${p.deviceInfo || ''}`.toLowerCase();
                     if (!hay.includes(needle)) return false;
                   }
                   return true;
@@ -947,7 +947,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                           type="text"
                           value={participantSearch}
                           onChange={(e) => setParticipantSearch(e.target.value)}
-                          placeholder="Search name, ID, team, contact..."
+                          placeholder="Search name, phone, email, ID, team..."
                           className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs dark:border-slate-700 dark:bg-slate-950"
                         />
                       </div>
@@ -963,11 +963,11 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                           <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950">
                             <tr>
                               <th className="px-4 py-3">Rank</th>
-                              <th className="px-4 py-3">Participant Details</th>
+                              <th className="px-4 py-3">Full Name &amp; Contact</th>
                               <th className="px-4 py-3">Status / Progress</th>
-                              <th className="px-4 py-3">Accuracy & Score</th>
-                              <th className="px-4 py-3">Time & Pace</th>
-                              <th className="px-4 py-3">Start / Finish</th>
+                              <th className="px-4 py-3">Accuracy &amp; Score</th>
+                              <th className="px-4 py-3">Completion Time</th>
+                              <th className="px-4 py-3">Timestamps (Reg / Start / Finish)</th>
                               <th className="px-4 py-3 text-right">Actions</th>
                             </tr>
                           </thead>
@@ -992,11 +992,15 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                   </td>
                                   <td className="px-4 py-3">
                                     <div className="font-bold text-slate-900 dark:text-white">{p.name}</div>
-                                    <div className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-slate-500 dark:text-slate-400">
-                                      {p.identifier && <span>ID: {p.identifier}</span>}
+                                    <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                      {p.contact && <span className="font-semibold text-slate-700 dark:text-slate-200">{p.contact}</span>}
+                                      {p.email && <span>&bull; {p.email}</span>}
+                                      {p.identifier && <span>&bull; ID: {p.identifier}</span>}
                                       {p.department && <span>&bull; {p.department}</span>}
-                                      {p.contact && <span>&bull; {p.contact}</span>}
                                     </div>
+                                    {p.deviceInfo && (
+                                      <div className="mt-0.5 text-[10px] text-slate-400">Device: {p.deviceInfo}</div>
+                                    )}
                                   </td>
                                   <td className="px-4 py-3">
                                     <span
@@ -1045,6 +1049,7 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                                     </div>
                                   </td>
                                   <td className="px-4 py-3 text-[11px] text-slate-500 dark:text-slate-400">
+                                    <div>Reg: {formatDateTimeWithSeconds(p.registeredAt)}</div>
                                     <div>Start: {formatDateTimeWithSeconds(p.startedAtMs)}</div>
                                     <div>Finish: {formatDateTimeWithSeconds(p.submittedAtMs)}</div>
                                   </td>
@@ -1502,12 +1507,13 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                 {selectedParticipantDetail && (
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     {[
+                      selectedParticipantDetail.participant.contact && `Phone: ${selectedParticipantDetail.participant.contact}`,
+                      selectedParticipantDetail.participant.email && `Email: ${selectedParticipantDetail.participant.email}`,
                       selectedParticipantDetail.participant.identifier && `ID: ${selectedParticipantDetail.participant.identifier}`,
-                      selectedParticipantDetail.participant.department,
-                      selectedParticipantDetail.participant.contact,
+                      selectedParticipantDetail.participant.department && `Team: ${selectedParticipantDetail.participant.department}`,
                     ]
                       .filter(Boolean)
-                      .join(' • ') || 'No optional contact details provided'}
+                      .join(' • ') || 'No contact details provided'}
                   </p>
                 )}
               </div>
@@ -1564,7 +1570,31 @@ export default function AdminDashboard({ onQuizzesChanged, onOpenLeaderboard }) 
                   </div>
                 </div>
 
-                <div className="grid gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-950/60 sm:grid-cols-3">
+                <div className="grid gap-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-950/60 sm:grid-cols-3">
+                  <div>
+                    <span className="text-slate-500">Full Name:</span>{' '}
+                    <span className="font-semibold">{selectedParticipantDetail.participant.name}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Phone Number:</span>{' '}
+                    <span className="font-semibold">{selectedParticipantDetail.participant.contact || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Email:</span>{' '}
+                    <span className="font-semibold">{selectedParticipantDetail.participant.email || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Roll No / ID:</span>{' '}
+                    <span className="font-semibold">{selectedParticipantDetail.participant.identifier || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Department / Team:</span>{' '}
+                    <span className="font-semibold">{selectedParticipantDetail.participant.department || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Device:</span>{' '}
+                    <span className="font-semibold">{selectedParticipantDetail.participant.deviceInfo || '—'}</span>
+                  </div>
                   <div>
                     <span className="text-slate-500">Registered:</span>{' '}
                     <span className="font-semibold">{formatDateTimeWithSeconds(selectedParticipantDetail.participant.registeredAt)}</span>

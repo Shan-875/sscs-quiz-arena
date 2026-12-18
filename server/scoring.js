@@ -1,37 +1,31 @@
-import { db } from './db.js';
+import { dbAll, dbGet, withTransaction } from './db.js';
 
 /**
- * Evaluates a participant attempt atomically inside a SQLite transaction.
+ * Evaluates a participant attempt atomically inside a database transaction.
  * Computes exact server-side completion duration, accuracy, score, and longest streak.
  */
-export function evaluateParticipantAttempt(participantId, { timedOut = false } = {}) {
+export async function evaluateParticipantAttempt(participantId, { timedOut = false } = {}) {
   const now = Date.now();
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const participant = db.prepare('SELECT * FROM participants WHERE id = ?').get(participantId);
-    if (!participant) {
-      db.exec('ROLLBACK');
-      return null;
-    }
+  return withTransaction(async (tx) => {
+    const participant = await tx.get('SELECT * FROM participants WHERE id = ?', [participantId]);
+    if (!participant) return null;
 
     if (participant.status === 'submitted' || participant.status === 'timed_out') {
-      db.exec('COMMIT');
       return participant;
     }
 
-    const quiz = db.prepare('SELECT * FROM quizzes WHERE id = ?').get(participant.quiz_id);
-    if (!quiz) {
-      db.exec('ROLLBACK');
-      return null;
-    }
+    const quiz = await tx.get('SELECT * FROM quizzes WHERE id = ?', [participant.quiz_id]);
+    if (!quiz) return null;
 
-    const questions = db
-      .prepare('SELECT id, correct_option FROM questions WHERE quiz_id = ? ORDER BY sort_order ASC, created_at ASC')
-      .all(quiz.id);
+    const questions = await tx.all(
+      'SELECT id, correct_option FROM questions WHERE quiz_id = ? ORDER BY sort_order ASC, created_at ASC',
+      [quiz.id]
+    );
 
-    const savedAnswers = db
-      .prepare('SELECT id, question_id, selected_option FROM answers WHERE participant_id = ?')
-      .all(participantId);
+    const savedAnswers = await tx.all(
+      'SELECT id, question_id, selected_option FROM answers WHERE participant_id = ?',
+      [participantId]
+    );
 
     const answerMap = new Map(savedAnswers.map((a) => [a.question_id, a]));
 
@@ -41,23 +35,21 @@ export function evaluateParticipantAttempt(participantId, { timedOut = false } =
     let currentStreak = 0;
     let bestStreak = 0;
 
-    const updateAnswerStmt = db.prepare('UPDATE answers SET is_correct = ? WHERE id = ?');
-
     for (const q of questions) {
       const ans = answerMap.get(q.id);
       if (!ans || !ans.selected_option) {
         unansweredCount += 1;
         currentStreak = 0;
-        if (ans) updateAnswerStmt.run(0, ans.id);
+        if (ans) await tx.run('UPDATE answers SET is_correct = ? WHERE id = ?', [0, ans.id]);
       } else if (ans.selected_option === q.correct_option) {
         correctCount += 1;
         currentStreak += 1;
         if (currentStreak > bestStreak) bestStreak = currentStreak;
-        updateAnswerStmt.run(1, ans.id);
+        await tx.run('UPDATE answers SET is_correct = ? WHERE id = ?', [1, ans.id]);
       } else {
         wrongCount += 1;
         currentStreak = 0;
-        updateAnswerStmt.run(0, ans.id);
+        await tx.run('UPDATE answers SET is_correct = ? WHERE id = ?', [0, ans.id]);
       }
     }
 
@@ -75,53 +67,50 @@ export function evaluateParticipantAttempt(participantId, { timedOut = false } =
     const timeTakenMs = Math.max(0, submittedAt - startedAt);
     const finalStatus = isExpired ? 'timed_out' : 'submitted';
 
-    db.prepare(`
-      UPDATE participants
-      SET status = ?,
-          submitted_at_ms = ?,
-          time_taken_ms = ?,
-          correct_count = ?,
-          wrong_count = ?,
-          unanswered_count = ?,
-          total_score = ?,
-          max_possible_score = ?,
-          best_streak = ?
-      WHERE id = ?
-    `).run(
-      finalStatus,
-      submittedAt,
-      timeTakenMs,
-      correctCount,
-      wrongCount,
-      unansweredCount,
-      totalScore,
-      maxPossibleScore,
-      bestStreak,
-      participantId
+    await tx.run(
+      `UPDATE participants
+       SET status = ?,
+           submitted_at_ms = ?,
+           time_taken_ms = ?,
+           correct_count = ?,
+           wrong_count = ?,
+           unanswered_count = ?,
+           total_score = ?,
+           max_possible_score = ?,
+           best_streak = ?
+       WHERE id = ?`,
+      [
+        finalStatus,
+        submittedAt,
+        timeTakenMs,
+        correctCount,
+        wrongCount,
+        unansweredCount,
+        totalScore,
+        maxPossibleScore,
+        bestStreak,
+        participantId,
+      ]
     );
 
-    const updated = db.prepare('SELECT * FROM participants WHERE id = ?').get(participantId);
-    db.exec('COMMIT');
-    return updated;
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+    return tx.get('SELECT * FROM participants WHERE id = ?', [participantId]);
+  });
 }
 
 /**
  * Auto-finalizes any in-progress attempts whose server deadline has passed.
  * Returns list of quiz IDs that had at least one newly expired attempt.
  */
-export function sweepExpiredAttempts() {
+export async function sweepExpiredAttempts() {
   const now = Date.now();
-  const expired = db
-    .prepare("SELECT id, quiz_id FROM participants WHERE status = 'in_progress' AND deadline_at_ms IS NOT NULL AND deadline_at_ms <= ?")
-    .all(now);
+  const expired = await dbAll(
+    "SELECT id, quiz_id FROM participants WHERE status = 'in_progress' AND deadline_at_ms IS NOT NULL AND deadline_at_ms <= ?",
+    [now]
+  );
 
   const affectedQuizIds = new Set();
   for (const row of expired) {
-    evaluateParticipantAttempt(row.id, { timedOut: true });
+    await evaluateParticipantAttempt(row.id, { timedOut: true });
     affectedQuizIds.add(row.quiz_id);
   }
   return Array.from(affectedQuizIds);
@@ -129,34 +118,27 @@ export function sweepExpiredAttempts() {
 
 /**
  * Computes ranked leaderboard for a quiz.
- * Primary: highest correct_count (accuracy)
- * Secondary: highest total_score
- * Tertiary: lowest server-recorded time_taken_ms
- * Tie-breaker 1: highest best_streak (consecutive correct answers)
- * Tie-breaker 2: earliest submitted_at_ms
  */
-export function computeLeaderboard(quizId) {
-  sweepExpiredAttempts();
+export async function computeLeaderboard(quizId) {
+  await sweepExpiredAttempts();
 
-  const quiz = db.prepare('SELECT * FROM quizzes WHERE id = ?').get(quizId);
+  const quiz = await dbGet('SELECT * FROM quizzes WHERE id = ?', [quizId]);
   if (!quiz) return null;
 
-  const questionCountRow = db.prepare('SELECT COUNT(*) AS count FROM questions WHERE quiz_id = ?').get(quizId);
-  const totalQuestions = questionCountRow?.count ?? 0;
+  const questionCountRow = await dbGet('SELECT COUNT(*) AS count FROM questions WHERE quiz_id = ?', [quizId]);
+  const totalQuestions = Number(questionCountRow?.count ?? 0);
 
-  const participants = db
-    .prepare('SELECT * FROM participants WHERE quiz_id = ?')
-    .all(quizId);
+  const participants = await dbAll('SELECT * FROM participants WHERE quiz_id = ?', [quizId]);
 
   const finished = participants.filter((p) => p.status === 'submitted' || p.status === 'timed_out');
   const inProgressRows = participants.filter((p) => p.status === 'in_progress');
   const activeCount = inProgressRows.length;
   const registeredCount = participants.filter((p) => p.status === 'registered').length;
 
-  const ansCounts = db
-    .prepare('SELECT participant_id, COUNT(*) AS cnt FROM answers WHERE selected_option IS NOT NULL GROUP BY participant_id')
-    .all();
-  const ansCountMap = new Map(ansCounts.map((r) => [r.participant_id, r.cnt]));
+  const ansCounts = await dbAll(
+    'SELECT participant_id, COUNT(*) AS cnt FROM answers WHERE selected_option IS NOT NULL GROUP BY participant_id'
+  );
+  const ansCountMap = new Map(ansCounts.map((r) => [r.participant_id, Number(r.cnt)]));
 
   const activeParticipants = inProgressRows
     .map((p) => ({
